@@ -26,6 +26,11 @@ section.review-section id="ground-truth" aria-labelledby="ground-truth-heading"
               = "categories known (#{ground_truth_categoriser_label(manual)} on the form)."
             - else
               | saved without categories.
+          - if manual.categories_reviewed?
+            p.text-sm
+              | Categories reviewed
+              =< receipt_time(manual.categories_reviewed_at)
+              | .
         - else
           p.text-sm.text-ink-muted Not labelled yet. Correct the form, then "Save as ground truth".
     .data-row
