@@ -49,20 +49,32 @@ def prefill_reason(record: GroundTruthRecord, run: Run, *, categories: bool) -> 
     """Why `record` is left out of `run` by the pre-fill rule (`same_model`, `unknown`), or None.
     A record whose categories a person reviewed is never left out for its categories."""
     if categories:
-        if record.categories_reviewed:
-            return None
-        # A combined run is every categoriser it combines: left out when any of them pre-filled.
-        reasons = [
-            prefill_exclusion(
-                record.categories_prefilled_by, None, names, unknown_marker="source:unknown"
-            )
-            for names in run.categoriser_names()
-        ]
-        if "same_model" in reasons:
-            return "same_model"
-        return "unknown" if "unknown" in reasons else None
+        return None if record.categories_reviewed else category_prefill_reason(record, run)
     names = (run.model_name, run.model_version)
     return prefill_exclusion(record.prefilled_by, record.prefilled_model_version, names)
+
+
+def category_prefill_reason(record: GroundTruthRecord, run: Run) -> str | None:
+    """The pre-fill rule on a record's categories with the review left aside: why `run` would
+    leave the record out had nobody reviewed it. `prefill_reason` applies the review; this also
+    tells which reviewed records are scored only because of it (`admitted_by_review`)."""
+    # A combined run is every categoriser it combines: left out when any of them pre-filled.
+    reasons = [
+        prefill_exclusion(
+            record.categories_prefilled_by, None, names, unknown_marker="source:unknown"
+        )
+        for names in run.categoriser_names()
+    ]
+    if "same_model" in reasons:
+        return "same_model"
+    return "unknown" if "unknown" in reasons else None
+
+
+def admitted_by_review(record: GroundTruthRecord, run: Run) -> bool:
+    """Whether `record`'s categories count for `run` only because a person reviewed them: without
+    the review the pre-fill rule would have left the record out. These are the receipts on which
+    a lean towards the run's own suggestions can have survived the (not blind) review."""
+    return record.categories_reviewed and category_prefill_reason(record, run) is not None
 
 
 def exclusion_reason(record: GroundTruthRecord) -> str | None:

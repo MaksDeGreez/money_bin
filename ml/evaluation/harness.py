@@ -328,7 +328,8 @@ def print_run(result: dict[str, Any], out: TextIO) -> None:
             f"accuracy {_share(head['accuracy'])}; left out by the pre-fill rule: "
             f"{counts['receipts_excluded_prefilled']} receipt(s) "
             f"({counts['receipts_excluded_prefilled_unknown']} for an unknown categoriser); "
-            f"scored receipts reviewed {counts['receipts_reviewed']}, "
+            f"scored receipts reviewed {counts['receipts_reviewed']} "
+            f"({counts['receipts_admitted_by_review']} scored only because of the review), "
             f"not reviewed {counts['receipts_not_reviewed']}",
             file=out,
         )

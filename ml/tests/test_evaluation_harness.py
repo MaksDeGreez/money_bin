@@ -588,6 +588,7 @@ def test_item_category_metrics_worked_by_hand(category_inputs: dict[str, Path]) 
         "receipts": 2,
         "receipts_reviewed": 0,
         "receipts_not_reviewed": 2,
+        "receipts_admitted_by_review": 0,
         "receipts_not_in_receipt_set": 0,
         "receipts_excluded_listed": 0,
         "receipts_excluded_prefilled": 1,
@@ -1052,15 +1053,35 @@ def test_a_reviewed_record_is_scored_for_the_categoriser_that_prefilled_it(
     assert counts["receipts"] == 3
     assert counts["receipts_excluded_prefilled"] == 0
     assert (counts["receipts_reviewed"], counts["receipts_not_reviewed"]) == (1, 2)
+    # The reviewed record was pre-filled by the run's own model: scored only because of the review.
+    assert counts["receipts_admitted_by_review"] == 1
     assert result(category_inputs, "cats")["headline"]["items"] == 4
     assert index is not None
     truth = index["inputs"]["ground_truth"]
     # Manual records with categories: r1, r2 and the slip r3.
     assert (truth["categories_reviewed"], truth["categories_not_reviewed"]) == (1, 2)
     assert "manual records with categories: 1 reviewed, 2 not reviewed" in console
-    assert "scored receipts reviewed 1, not reviewed 2" in console
+    assert (
+        "scored receipts reviewed 1 (1 scored only because of the review), not reviewed 2"
+        in console
+    )
     table = (category_inputs["out"] / "tables" / "item_categories.csv").read_text(encoding="utf-8")
-    assert "Left out (pre-fill),Reviewed receipts," in table.splitlines()[0]
+    assert "Left out (pre-fill),Reviewed receipts,Scored only by review," in table.splitlines()[0]
+
+
+def test_a_reviewed_record_another_categoriser_prefilled_is_not_admitted_by_the_review(
+    category_inputs: dict[str, Path],
+) -> None:
+    lines = category_truth_lines(category_inputs)
+    # r1 was independent of the run's model before any review; r2 was not.
+    lines[1]["categories_prefilled_by"] = "another-categoriser-9b"
+    lines[1]["categories_reviewed_at"] = REVIEWED_AT
+    lines[2]["categories_reviewed_at"] = REVIEWED_AT
+    fx.write_truth(category_inputs["truth"], lines)
+    run_harness(category_inputs)
+    counts = result(category_inputs, "cats")["counts"]
+    assert counts["receipts_reviewed"] == 2
+    assert counts["receipts_admitted_by_review"] == 1
 
 
 def test_a_reviewed_record_counts_even_for_an_unknown_categoriser(
@@ -1076,6 +1097,7 @@ def test_a_reviewed_record_counts_even_for_an_unknown_categoriser(
     assert counts["receipts_excluded_prefilled"] == 1
     assert counts["receipts_excluded_prefilled_unknown"] == 0
     assert (counts["receipts"], counts["receipts_reviewed"]) == (2, 1)
+    assert counts["receipts_admitted_by_review"] == 1  # `source:unknown` would have left it out
 
 
 def test_the_ocr_side_of_a_reviewed_record_keeps_the_prefill_rule(tmp_path: Path) -> None:

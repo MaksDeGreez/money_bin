@@ -1333,11 +1333,15 @@ the label memory suggested is left out of it.
   same record keep the rule. Counted in `index.json`'s `inputs.ground_truth`:
   `categories_reviewed` and `categories_not_reviewed` (the `manual` records with categories of the
   receipt set, not on the exclusion list); per item-category run, among the scored receipts,
-  `receipts_reviewed` and `receipts_not_reviewed` (also in the `item_categories` table, "Reviewed
-  receipts", and on the console). **The review was not blind**: the stored category, the one
-  chosen with the suggestions on screen, was visible while it was reviewed, so the reviewer may have
-  leaned towards it. That is a threat to validity a write-up has to name; the two counts say how
-  many scored receipts it concerns.
+  `receipts_reviewed` and `receipts_not_reviewed`, and `receipts_admitted_by_review`: the reviewed
+  ones the run scores only because of the review (without it, the pre-fill rule would have left
+  them out of this run; a reviewed record another categoriser pre-filled was independent of the
+  run anyway). All three are in the `item_categories` table ("Reviewed receipts", "Scored only by
+  review") and on the console. The `index.json` counts take every such `manual` record, also one
+  no run can score (checked as `differs`, or without items). **The review was not blind**: the
+  stored category, the one chosen with the suggestions on screen, was visible while it was
+  reviewed, so the reviewer may have leaned towards it. That is a threat to validity a write-up has
+  to name; `receipts_admitted_by_review` says on how many of a run's scored receipts it bears.
 - **Same model** (`evaluation/models.py`, the one place; its docstring has the details): a name
   is read as a family, sizes, versions and words, ignoring the publisher or host, case, a backend
   prefix, a routing suffix (`:free`), dates and releases (`-2025-04-14`, `-20260217`, `-2507`),

@@ -158,10 +158,13 @@ What it costs: the review was not blind. The stored category, chosen with the su
 was visible while the owner reviewed it, so the reviewer may have leaned towards it, and part of
 the pre-fill bias may survive in the reviewed records. The harness does not hide this: `index.json`
 counts the reviewed and not-reviewed records (`categories_reviewed`, `categories_not_reviewed`),
-and every category run its scored receipts both ways (`receipts_reviewed`, `receipts_not_reviewed`,
-also in the `item_categories` table), so the write-up can name the threat and say how many scored
-receipts it concerns. `categories_prefilled_by` stays in the export, so a stricter reading (reviewed
-records left out for their categoriser all the same) can still be computed.
+and every category run its scored receipts both ways (`receipts_reviewed`, `receipts_not_reviewed`)
+and, among the reviewed ones, those it scores only because of the review
+(`receipts_admitted_by_review`: the pre-fill rule would have left them out of this very run; a
+reviewed record another categoriser pre-filled was independent of the run already). All three are in
+the `item_categories` table, so the write-up can name the threat and say on how many of a run's
+scored receipts it bears. `categories_prefilled_by` stays in the export, so a stricter reading
+(reviewed records left out for their categoriser all the same) can still be computed from it.
 
 Rejected: a blind re-labelling pass (the categories chosen again from the photo with the stored ones
 and the suggestions hidden, then compared): the stronger evidence, but it means labelling every
@@ -171,8 +174,8 @@ The new counts move the result files' structure to `RESULTS_VERSION` 4.
 
 ## Consequences
 
-- The results files carry `results_version` 3; a reader of an older folder can tell it was made
-  without the guards.
+- The results files carry `results_version` 3 for the guards and 4 with the reviewed-categories
+  counts; a reader of an older folder can tell it was made without them.
 - A list file with a mistake stops the evaluation instead of quietly changing what is scored.
 - Category runs made before the final export or the final exclusion list cannot be scored and have
   to be made again; this is intended.

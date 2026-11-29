@@ -38,8 +38,8 @@ from typing import Any
 # `unit_price_match` and `quantity_match`, receipt-level adjustment lines no longer items, and the
 # sum check against the total or the total less the adjustment. 4: the categories-reviewed mark:
 # `inputs.ground_truth.categories_reviewed` and `categories_not_reviewed`, a category run's counts
-# `receipts_reviewed` and `receipts_not_reviewed`, and a reviewed record's categories scored for
-# every categoriser.
+# `receipts_reviewed`, `receipts_not_reviewed` and `receipts_admitted_by_review`, and a reviewed
+# record's categories scored for every categoriser.
 RESULTS_VERSION = 4
 FLOAT_PLACES = 6
 

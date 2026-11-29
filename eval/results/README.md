@@ -9,7 +9,8 @@ inputs gives byte-identical files.
   normalisation), every run and every comparison. Every file carries `results_version`, the version
   of this structure (3: the evaluation guards, `docs/decisions/0019-evaluation-guards.md`; 4: the
   categories-reviewed mark, `inputs.ground_truth.categories_reviewed` and `categories_not_reviewed`,
-  and a category run's `receipts_reviewed` and `receipts_not_reviewed`, its records' categories
+  and a category run's `receipts_reviewed`, `receipts_not_reviewed` and `receipts_admitted_by_review`
+  (reviewed receipts scored only because of the review), its records' categories
   scored for every categoriser).
 - `runs/<run id>.json`: one run's aggregate metrics, per segment (including `sideways` and `upright`
   when a sideways list was read), with 95% bootstrap intervals.
