@@ -372,6 +372,21 @@ it and the check) and refuses a folder inside a git repository. Rules: [`docs/do
 "Receipt ground truth"; reasons:
 [`docs/decisions/0010-receipt-ground-truth.md`](docs/decisions/0010-receipt-ground-truth.md).
 
+After going over the categories of the labelled receipts again, the owner marks them as reviewed: a file
+lists the ingest ids whose categories were *not* reviewed (one per line, `#` comments; an empty file means
+all were), and every other manual record with categories gets the mark (`categories_reviewed_at`, in the
+export). A reviewed record counts for every categoriser, the one whose suggestions were on the form
+included; a later "Save as ground truth" that changes a category clears the mark.
+
+```sh
+DRY_RUN=1 bin/rails "receipts:mark_categories_reviewed[$HOME/Documents/money_bin_data/eval/categories_not_reviewed.txt]"  # count, roll back
+bin/rails "receipts:mark_categories_reviewed[$HOME/Documents/money_bin_data/eval/categories_not_reviewed.txt]"
+```
+
+A malformed line, or an id without a record saved by hand, stops it before anything is written. It prints
+counts (marked, already marked, left without the mark, not eligible) and ingest ids only. Rules:
+[`docs/domain.md`](docs/domain.md), "Categories reviewed".
+
 ### Scoring the runs: `make eval`
 
 Every number of the results chapter comes from one command, offline, from files:

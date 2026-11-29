@@ -145,6 +145,39 @@ unchanged, so a checked record never becomes a conflict through the version chan
 Rejected: a data migration rewriting every record to version 2 (it would touch checked records and add
 nothing); categories in a separate table (the evaluation reads a receipt as a whole, as for items).
 
+### Categories reviewed: a separate timestamp, the pre-fill record kept
+
+The pre-fill rule leaves a manual record out of the test set of the categoriser whose suggestions were on
+the form, because a person tends to keep a suggestion that looks right. The owner went over the categories
+of the labelled receipts again with the photos and confirmed them as their own choice; for those records
+the reason no longer holds. `categories_reviewed_at` records that review: a timestamp on the manual record
+(only one with categories, a validation and a database constraint), set by
+`receipts:mark_categories_reviewed` from a list of the receipts that were *not* reviewed, and read by
+`categories_independent_of?` as "independent of every categoriser".
+
+Why a separate timestamp and not a change of `categories_prefilled_by`:
+
+- `categories_prefilled_by` is a fact about how the record was made: which suggestions were on the form.
+  The review does not undo it (the stored category was visible during the review, so it was not blind),
+  and the write-up needs both to name that threat to validity and to report reviewed and not-reviewed
+  records apart. Clearing it would erase the fact and make a reviewed record indistinguishable from one
+  labelled without suggestions.
+- A time says when the review happened, so a record saved or replaced after it can be told apart.
+- Only the flag column is written (`update_all`), so `updated_at`, the export's `saved_at`, keeps saying
+  when the content was saved, as with a check.
+
+The mark survives a replacement unless a category changed on a real item (a new item with a category, or
+another category on an item; items compared by name and category as multisets, so a renamed item is a new
+item): corrections of the header, amounts or removed items do not touch what the person confirmed, and the
+lines named "Округлення" and "Знижка" (rounding, discount) are left aside, so moving them off the item list
+does not clear it. The replacement question says when the mark will be cleared, and its token covers the
+stored mark.
+
+Rejected: clearing `categories_prefilled_by` for reviewed records (loses a fact, see above); a boolean
+instead of a time (says less, costs the same); marking from the review form (the review happened outside the
+app, over many receipts at once, and a list of exceptions is shorter than a list of the reviewed); clearing
+the mark on every replacement (a header correction would throw away a review it does not touch).
+
 ## Consequences
 
 - Item-level scores become possible for the receipts with a saved file, with exact answers that no model

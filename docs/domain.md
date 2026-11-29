@@ -1334,6 +1334,7 @@ and the two fiscal numbers ("QR ground truth"), but not the items. A `receipt_gr
 | `categories_known` | whether the document gives every category (each item's, and a card slip's own); false means none is given |
 | `prefilled_by`, `prefilled_model_version`, `prefilled_prompt_version` | what filled the review form before a person corrected it (a model's name, `source:hand` or `source:dps_xml`), and the model's version and prompt version; nil for an imported record. See "The pre-fill rule" |
 | `categories_prefilled_by` | the categoriser whose suggestions were on the form when the person chose the categories (`source:unknown` when suggestions were there and nothing recorded whose); nil when none was, and for an imported record |
+| `categories_reviewed_at` | when a person reviewed the categories of a manual record after saving it and confirmed them as their own choice; only a manual record with categories can have it. See "Categories reviewed" |
 | `source_sha256`, `source_format` | for an imported record: the SHA-256 of the file and the format variant that read it. Never the file's path or content |
 | `checked_at`, `check_outcome`, `check_note` | a person compared the record with the printed receipt: `matches` or `differs`, with an optional note |
 
@@ -1417,7 +1418,8 @@ labelled. "Save" and "Accept" never write ground truth.
   and how many items changed, added or removed) with "Replace the ground truth". That button sends a token,
   the digest of the stored record and the new snapshot: a record changed in between, or a form changed again
   after the question, asks again. Saving what the record already says writes nothing. Replacing clears a
-  person's check of the old content.
+  person's check of the old content; it keeps the "categories reviewed" mark unless a category changed, and
+  the summary says when the mark will be cleared (see "Categories reviewed").
 - After saving, the receipt page opens with "Next receipt to label" focused: the next receipt of the list's
   filter, after this one and wrapping around, without manual ground truth and with its form open
   (`extracted` or `reviewed`, no OCR queued or running); the receipt may have left a "Not labelled by hand"
@@ -1457,6 +1459,46 @@ The protocol:
 Two limits: a receipt that already carried suggestions before the switch keeps them on its items, so its
 record still names their categoriser (it leaves that categoriser's test set, on the safe side); and the
 person's own memory of earlier receipts is not switched off.
+
+### Categories reviewed
+
+The pre-fill rule (below) leaves a record out of the test set of the categoriser whose suggestions were on
+the form. When the person later goes over the categories of their records again, with the photo, and
+confirms each as their own choice, that reason no longer holds: the categories are the person's, whatever
+was on the form. `categories_reviewed_at` records that review, a separate timestamp on the record:
+
+- **Only on a manual record with categories** (`categories_known`): a validation and the database
+  constraint `receipt_ground_truths_categories_reviewed_manual`.
+- **`categories_prefilled_by` is never changed** by the mark, its task or a replacement: what was on the form
+  stays known (the review was not blind; the stored category was visible), and the evaluation can still
+  report reviewed and not-reviewed records apart. `categories_independent_of?` is true for a reviewed
+  record, for every categoriser; `independent_of?` (OCR) is not affected.
+- **Set by a task, never by the form.** `bin/rails "receipts:mark_categories_reviewed[FILE]"`
+  (`Receipts::MarkCategoriesReviewed`; FILE defaults to
+  `~/Documents/money_bin_data/eval/categories_not_reviewed.txt`; `DRY_RUN=1` does everything and rolls
+  back) takes the list of the receipts whose categories were *not* reviewed: ingest ids, one per line, `#`
+  comments, blank lines ignored. The file must exist (an empty file means every record was reviewed). The
+  whole file is checked first: a malformed line, or an id without a `manual` record, stops the task with
+  nothing written. Then, in one database transaction with every manual record locked:
+  - a record without categories, or whose receipt has no ingest id (the file cannot list it), is not
+    eligible and is left as it is, listed or not;
+  - a listed record is left without the mark (a mark it had is cleared now, and its ingest id printed);
+  - a record that already has the mark is skipped: its time stays;
+  - every other record gets the run's time (one time for the whole run).
+  Only the flag column is written (`update_all`), so `updated_at`, which the export gives as `saved_at`,
+  stays. It prints counts (marked, skipped, left without the mark with how many were cleared now, not
+  eligible) and ingest ids, never content.
+- **Replacing keeps it unless a category changed on a real item** (`ReceiptGroundTruth::CategoriesReview`):
+  a new item with a category, or another category on an item. Items are compared by name and
+  `category_slug` as multisets, so a renamed item counts as a new item and a second line of the same item as
+  another one. A card slip's own category that differs, or categories no longer known, clear it too.
+  Removed items, header corrections and amounts never clear it, and neither do the adjustment lines, named
+  exactly "Округлення" (rounding) or "Знижка" (discount): they are not items a categoriser is scored on, and
+  moving them off the item list changes no category. The replacement summary ends with "A category changed,
+  so the categories-reviewed mark is cleared." when it will be; the confirmation token covers the stored
+  mark, so a mark set between the question and the confirmation asks again.
+- The receipt page shows "Categories reviewed <time>" under the manual record, and the export carries
+  `categories_reviewed_at` (ISO 8601 in Kyiv time, or null).
 
 ### The pre-fill rule
 
@@ -1520,6 +1562,7 @@ the receipt or its items. The note is posted as `ground_truth_check[note]`, filt
 |---|---|---|---|---|
 | "Save", "Accept" | never | yes | "Accept" books | "Accept" moves it |
 | "Save as ground truth" | writes the `manual` record | as "Save" (nothing on a booked receipt) | never | never |
+| `receipts:mark_categories_reviewed` | the `manual` records' `categories_reviewed_at` only | never | never | never |
 | A check | the `dps_xml` record's check columns | never | never | never |
 | The import | the `dps_xml` record (never a checked one) | never | never | never |
 | OCR, "Enter by hand" | never | yes | never | yes |
@@ -1572,7 +1615,7 @@ from the tax service (`docs/decisions/0010-receipt-ground-truth.md` says why).
 `OUT_DIR/ground_truth.jsonl` for the offline evaluation (`ml/evaluation/` reads files): `receipt_id`,
 `ingest_id`, `source`, `source_format`, `saved_at`, `prefilled_by`, `prefill_kind` (`model`, `hand`,
 `dps_xml`, null), `prefilled_model_version`, `prefilled_prompt_version`, `categories_prefilled_by`,
-`checked_at`, `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version` (always 2),
+`categories_reviewed_at`, `checked_at`, `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version` (always 2),
 `stored_schema_version` and `document` (as version 2, categories as `category_slug`). With `prefilled_by`
 and `categories_prefilled_by` the evaluation applies the pre-fill rule. `qr_check` is the cross-check made again at export time
 (`agrees`, `disagrees`, `unverifiable`, `no_qr`), so a record that QR values loaded or changed later
