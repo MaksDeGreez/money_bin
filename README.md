@@ -385,7 +385,7 @@ make eval RUNS_DIR=$HOME/Documents/money_bin_data/runs/pilot EVAL_ARGS="--compar
 It reads the receipt set (`RECEIPTS_DIR`, default `~/Documents/money_bin_data/receipts`), every run
 folder under `RUNS_DIR` (default `~/Documents/money_bin_data/runs`, at any depth: OCR runs written by
 `ml/evaluation/ocr_run.py`, and item-category runs, which must have been made from the ground-truth
-export it reads) and the ground-truth export (`GROUND_TRUTH_DIR`, default
+export it reads and with its exclusion list) and the ground-truth export (`GROUND_TRUTH_DIR`, default
 `~/Documents/money_bin_data/ground_truth`, optional), and two lists kept by hand: receipts no run is
 scored on (`EXCLUDED_FILE`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt`) and
 receipts photographed sideways (`SIDEWAYS_FILE`, default `.../eval/sideways_receipts.txt`), each

@@ -1005,7 +1005,8 @@ uv run python -m evaluation.item_categories_calibrate --run ~/Documents/money_bi
 `item_categories_run` reads the ground-truth export (one record per receipt: one
 with `categories_known` first, then a person's before an imported one; labels
 only from a record with `categories_known`) and keeps the receipts of the
-receipt set that have a labelled item (`--all-receipts` for all, `--ids`,
+receipt set that have a labelled item (`--all-receipts` for all, `--ids` (the
+strict file of `ocr_run`: exactly one receipt id per line, `#` comments),
 `--limit`). Receipts go in time order. Each receipt's items are categorised
 together in one call, with the shop's name for a local model. With `--memory`
 the label memory answers first, with the app's rule
@@ -1028,9 +1029,11 @@ to 10⁻¹²; memory costs `"0"`; null when not reported) and `error` (a code wh
 the call failed, else null). `run.json` has `"task": "item_categories"`, the
 backend, model and weights revision, prompt and categories versions,
 `ground_truth_sha256` (the digest of the export it read: positions point into
-that export's item lists, so the harness, `--verify`, `combine` and `calibrate`
-refuse a run made from another export, or one that does not say; make the
-category runs after the final export), the git commit, `calibrated`, the score kinds, the memory rule, counts (receipts, items,
+that export's item lists) and `excluded_sha256` (the digest of the exclusion
+list's ids: the memory and the examples learned every receipt not on it); the
+harness, `--verify`, `combine` and `calibrate` refuse a run made from another
+export or with another list, or one that does not say, so make the category
+runs after the export and the exclusion list are final; the git commit, `calibrated`, the score kinds, the memory rule, counts (receipts, items,
 labelled items, memory and model items, failures, labels outside the category
 list), seconds per call and per model item, and for a hosted backend the cost
 (total, per receipt, per 1,000 items). Scoring is the evaluation harness's job.
@@ -1089,8 +1092,8 @@ the harness applies the same rule,
 and reports `agreement` (how often all runs agree on the best category and how
 precise that is, the combined accuracy where they disagree, each pair's
 agreement) and the combined run's scores on the usable items. Every input must
-have been made from the export given (`ground_truth_sha256`), and the combined
-run records it too. `--excluded FILE` (as for the runner) drops the listed
+have been made from the export given and with the same exclusion list
+(`ground_truth_sha256`, `excluded_sha256`), and the combined run records both. `--excluded FILE` (as for the runner) drops the listed
 receipts' prediction lines and labels first (`items_excluded_listed`,
 `receipts_excluded_listed`); `item_categories_calibrate` takes it too.
 
@@ -1129,8 +1132,8 @@ Each run and combination is then scored by the evaluation harness (`make eval`,
 seconds and dollars per 1,000 items.
 
 `item_categories_calibrate` fits on the model items of a run that have a label
-(at least 30, `--min-items`; `--ids` for a calibration slice), writes the file
-to `--out` (default `~/Documents/money_bin_data/models/`, refused inside git,
+(at least 30, `--min-items`; `--ids` for a calibration slice, the same strict
+file), writes the file to `--out` (default `~/Documents/money_bin_data/models/`, refused inside git,
 mode 600) and prints the accuracy and the share of these items at a calibrated
 0.95 or more, which is optimistic on the items it was fitted on: fit on one
 part of the labelled receipts, evaluate on another.
@@ -1156,8 +1159,10 @@ uv run python -m evaluation.ocr_fields --run ~/Documents/money_bin_data/runs/<ru
 ```
 
 `ocr_run` options: `--only-tax-qr` (only receipts whose QR code is a tax-service
-link, which have ground truth), `--limit N`, `--ids FILE` (receipt ids, one per
-line), `--crops` (send the ingest tool's cropped photos where they exist),
+link, which have ground truth), `--limit N`, `--ids FILE` (exactly one receipt
+id per line, in the `rcpt_NNNNNN` form; `#` comments and blank lines skipped, a
+repeated id kept once, anything else on a line refused), `--crops` (send the
+ingest tool's cropped photos where they exist),
 `--model ID`, `--image-max-side N`, `--max-tokens N` (they set the
 `MLX_OCR_*` settings, or the `OPENROUTER_*` ones with `--backend openrouter`). It writes
 `<out>/<run id>/predictions.jsonl` (one line per receipt: status `ok`,
@@ -1255,9 +1260,9 @@ running `make eval` again. Nothing else changes.
 ### The item-category run format
 
 `run.json`: `"task": "item_categories"`, `run_id`, `backend`, `model_name`, `model_version`,
-`prompt_version` (or null), `ground_truth_sha256` (required: the SHA-256 of the
-`ground_truth.jsonl` the run was made from; the harness refuses a run whose digest is missing or
-is not the export's, naming the run id), `git` (`sha`, `dirty`), `started_at`, `finished_at`, `counts` (whole
+`prompt_version` (or null), `ground_truth_sha256` and `excluded_sha256` (required: the SHA-256 of
+the `ground_truth.jsonl` the run was made from and of the exclusion list it was made with, "Guards";
+the harness refuses a run whose digest is missing or is not the current one's, naming the run id), `git` (`sha`, `dirty`), `started_at`, `finished_at`, `counts` (whole
 numbers by name), `seconds_per_item`, `cost_usd`, `scores_calibrated` (true when the scores were
 calibrated, for example on a validation set; false when they are raw; absent or null when not
 known), `sources` (any `source` values its lines use besides `memory`, `model`, `decision` and
@@ -1529,36 +1534,49 @@ A malformed id, a missing reason, a repeated id or a listed id that is not in th
 the harness, `ocr_fields` and the category runner with an error that names the file and the line (or
 a count), never the line's content; `combine` and `calibrate` read no receipt set, so they do not
 check the ids. A default file that does not exist means no list (said on the console); a file named
-explicitly must exist. A listed receipt's prediction lines are not scored
+explicitly must exist, and a path that is there but is not a regular file (a folder) is an error
+either way. Files are read as UTF-8 with an optional byte-order mark. A listed receipt's prediction lines are not scored
 (`counts.excluded_listed`, `receipts_excluded_listed`), its ground-truth records are dropped
 (`inputs.ground_truth.excluded_listed`), so they feed neither the kind segment nor the label set,
 and the category runner, `combine` and `calibrate` drop it before anything else. `index.json`
 records how many receipts each list holds (`inputs.excluded_receipts`, `inputs.sideways_receipts`,
 null without a sideways list): counts only, never a digest of a list (a short list of ids could be
-found from its digest) and never a reason.
+found from its digest) and never a reason. `inputs.receipt_set_receipts` and
+`inputs.receipt_set_with_qr` describe the receipt set as read, listed receipts included.
 
 **Rounding and whole-receipt discounts are not items.** A receipt's total is its items plus a
 receipt-level adjustment: a kopeck rounding ("Округлення") or a discount on the whole receipt
 ("Знижка"). A ground-truth document carries it as an item line named exactly one of those two words
 (surrounding spaces ignored, case counts) or, from document version 3, as `adjustment_amount`;
-both are added up (a null or unreadable amount counts as 0). `guards.split_items` gives the real
+both are added up on purpose (a null or unreadable amount counts as 0): the app's total is items
+plus adjustment, and in a record that still has a named line that line is one of the items there. `guards.split_items` gives the real
 items with their positions in the document (never renumbered, so an item-category line still points
 at the same item) and the adjustment. Item matching, precision, recall, F1, both CER figures and
 `reference_items` use the real items only; such a line is never a category row; the category runner
 neither sends it nor teaches it to the label memory. A *predicted* line with such a name stays a
-predicted item: the OCR prompt tells the model not to list rounding lines, so listing one is the
-model's error.
+predicted item. For a rounding line that is the model's error: prompt v1 tells it to leave rounding
+out. A "Знижка" line is another matter: to the prompt it is the discount of the item above it, and
+the post-processing folds a negative discount line into that item, so a whole-receipt discount
+usually ends up as the discount of the last predicted item. The reference keeps that item at its
+printed price, so the `strict` matching misses it (the `main` one may still match it, the amounts
+being close), while the sum check hits the total directly.
 
 **The sum check takes either target.** `items_sum_to_total` is a hit when the predicted amounts add
 up exactly to the total (the QR total, else the ground truth's), or to that total less the
-receipt's adjustment. A model that leaves the adjustment out (as the prompt asks) and one that lists
-it as an item are both right; only a wrong item amount, a missing or an invented item fails it.
+receipt's adjustment. A model that leaves the adjustment out (as the prompt asks of a rounding
+line, and as folding a discount into an item amounts to) and one that lists it as an item are both
+right; only a wrong item amount, a missing or an invented item fails it.
 The adjustment is ground truth like the items: it comes from the record `GroundTruth.items` chooses
 for the run, with the same exclusions, precedence and pre-fill rule, and where no record counts for
 the run (none, or one pre-filled by the run's model) the receipt is checked against the total
 alone, like a receipt without ground truth (`ocr_scoring.sum_adjustment`, the one place this is
-decided). `counts.receipts_with_adjustment` says on how many receipts a non-zero adjustment was
-used. On the pilot runs (20 receipts) the rule changes nothing: 6 of the 20 receipts have a
+decided). `counts.receipts_with_adjustment` counts the scored receipts whose ground truth for the
+run had a non-zero adjustment, whether or not it made the hit.
+
+A known limit: a tax-service (`dps_xml`) record comes first in the precedence and carries no
+adjustment (the app's reader does not read a register's rounding or receipt-level discount), so on
+a receipt that has such a record the sum check uses the total alone, even when a person's record of
+the same receipt has an adjustment. On the pilot runs (20 receipts) the rule changes nothing: 6 of the 20 receipts have a
 ground-truth record (as of 2026-11-29) and none of those records has an adjustment, so the pilot's sum figures
 are the same under the old rule and the new one.
 
@@ -1571,9 +1589,18 @@ an export made after a correction (a deleted adjustment line, a reordered item) 
 older run would be scored against the wrong items. The runner and `combine` write
 `ground_truth_sha256` (the SHA-256 of the `ground_truth.jsonl` they read) into `run.json`;
 `--verify`, `combine` and `calibrate` refuse an input made from another export, and the harness
-refuses an item-category run whose digest is missing or is not the export's, naming the run id.
-OCR runs are not affected (they do not point into the export). So the category runs are made after
-the final export.
+refuses an item-category run whose digest is missing or is not the export's, naming the run id (and
+says so when there is no `ground_truth.jsonl` at all).
+
+**And to one exclusion list.** A run made with `--memory` or `--examples` before a receipt was
+listed has learned that receipt's labels; a run made with a receipt listed has no line for it if it
+is unlisted later. So the runner and `combine` also write `excluded_sha256`: the SHA-256 over the
+sorted excluded ids, one per line (`guards.excluded_sha256`; editing a reason changes nothing, and
+no list is the digest of the empty text). It stays in the private run folder, never in
+`eval/results/`. `--verify`, `combine` and `calibrate` refuse an input made with another list, and
+the harness refuses an item-category run whose `excluded_sha256` is missing or is not the current
+list's. OCR runs are not affected by either digest. So the category runs are made after both the
+export and the exclusion list are final.
 
 ### Intervals and comparisons
 

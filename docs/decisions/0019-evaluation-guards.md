@@ -35,10 +35,13 @@ structure moves to `RESULTS_VERSION` 3.
 
 An exclusion list (`rcpt_NNNNNN  reason` per line) and a sideways list (an id per line), by default in
 `~/Documents/money_bin_data/eval/`, named with `--excluded` and `--sideways` (`EXCLUDED_FILE` and
-`SIDEWAYS_FILE` for `make eval`). The lists are strict: a malformed id, a missing reason, a repeated
-id or an id that is not in the receipt set stops the command, with an error that names the file and
-the line, never the line's content. A default file that does not exist means no list; a file named
-explicitly must exist, so a typo in a path is never read as "nothing excluded".
+`SIDEWAYS_FILE` for `make eval`). The lists are strict: a malformed id, a missing reason or a
+repeated id stops any command that reads the list, and an id that is not in the receipt set stops
+those that read one (the harness, `ocr_fields`, the category runner; the combiner and the
+calibration read no receipt set, so they cannot check it). The error names the file and the line
+(or a count), never the line's content. A default file that does not exist means no list; a file
+named explicitly must exist, and a path that is there but is not a regular file is an error either
+way, so a typo in a path is never read as "nothing excluded".
 
 A listed receipt is not scored by any run, its ground-truth records are dropped (so they shape neither
 the kind segment nor the set of labels), and the category runner, the combiner and the calibration
@@ -57,14 +60,22 @@ run (every run would have to agree, and the results would not say how many were 
 
 A ground-truth item line named exactly "Округлення" or "Знижка" (surrounding spaces ignored, case
 counts) is the receipt's adjustment, not an item; so is a version 3 document's `adjustment_amount`.
-Both are added up. Matching, precision, recall, F1, both character error rates and the reference
+Both are added up on purpose: the app's total is items plus adjustment, and in a record that still
+has a named line that line is one of the items there. Matching, precision, recall, F1, both character error rates and the reference
 item count use the real items only; such a line is never a category row, and the category runner
 neither sends it nor teaches it to the label memory. Positions stay those of the document (never
 renumbered), so an item-category line still points at the same item.
 
-A *predicted* line with such a name stays a predicted item. The prompt tells the model not to list
-rounding lines, so listing one is the model's error and costs it precision; folding it away would
-hide a model that ignores its instructions. The names are matched exactly rather than by a pattern:
+A *predicted* line with such a name stays a predicted item. For a rounding line that is the model's
+error: prompt v1 tells it to leave rounding out, so listing one costs it precision, and folding it
+away would hide a model that ignores its instructions. A "Знижка" line is different. To the prompt it
+is the discount of the item above it, and the post-processing folds a negative discount line into
+that item, so a whole-receipt discount usually ends up as the discount of the last predicted item.
+The reference keeps that item at its printed price, so the `strict` matching misses it (the `main`
+one may still match it, the amounts being close), while the sum check hits the total directly. This
+is a side effect of the prompt, which this decision does not change (the OCR prompt and
+post-processing are frozen for the evaluation); it is stated next to the numbers. The names are
+matched exactly rather than by a pattern:
 "Знижка 10%" printed under one item is that item's discount, not the receipt's, and a looser rule
 would turn real lines into adjustments.
 
@@ -72,12 +83,20 @@ would turn real lines into adjustments.
 
 `items_sum_to_total` is a hit when the predicted amounts add up exactly to the total (the QR total,
 else the ground truth's), or to that total less the adjustment. A model that leaves the adjustment
-out, as asked, and one that lists it are both right; a wrong amount, a missing item or an invented
+out (as the prompt asks of a rounding line, and as folding a discount into an item amounts to) and
+one that lists it are both right; a wrong amount, a missing item or an invented
 one still fails. The adjustment is ground truth like the items: it comes from the record the items
 come from, with the same exclusions, precedence and pre-fill rule, and where no record counts for the
 run the receipt is checked against the total alone, as a receipt without ground truth is. Using the
 same adjustment for every run, whoever pre-filled the record, was the alternative; it is one function
 (`ocr_scoring.sum_adjustment`), so the rule can be switched in one place if that is preferred.
+
+A known limit: a tax-service (`dps_xml`) record comes first in the precedence and carries no
+adjustment, since the app's reader does not read a register's rounding or receipt-level discount (its
+file format for them is unconfirmed). On a receipt that has such a record the sum check therefore
+uses the total alone, even when a person's record of the same receipt has an adjustment. Taking the
+adjustment from the person's record while the items come from the register's was rejected: the two
+would describe different item lists.
 
 On the pilot, 6 of the 20 receipts have a ground-truth record and none of those has an adjustment, so
 the pilot's sum figures are the same under both rules.
@@ -100,23 +119,33 @@ person typed in a ground-truth record is never their reference: it can carry the
 looks for, and a model may have pre-filled it. The one place a typed total is used is the sum check
 of a receipt without a QR total, under the pre-fill rule.
 
-### A category run is tied to the export it was made from
+### A category run is tied to the export and the exclusion list it was made with
 
 The runner and the combiner write `ground_truth_sha256`, the SHA-256 of the `ground_truth.jsonl` they
 read, into `run.json`. `--verify`, the combiner and the calibration refuse an input made from another
-export or one that does not say, and the harness refuses such an item-category run, naming it. OCR
-runs are not affected: they do not point into the export. The consequence is a working rule: the
-category runs are made after the final export, and an export after a correction means new category
-runs. Matching items across exports by name was rejected: names repeat on one receipt, and a
-correction may be the very name.
+export or one that does not say, and the harness refuses such an item-category run, naming it (and
+says so when there is no export at all). Matching items across exports by name was rejected: names
+repeat on one receipt, and a correction may be the very name.
+
+The exclusion list matters the same way. A run made with the label memory or labelled examples
+before a receipt was listed has learned that receipt's labels, and a run made with a receipt listed
+has no line for it if it is unlisted later; a count cannot tell two lists apart. So the runner and the
+combiner also write `excluded_sha256`, a SHA-256 over the sorted excluded ids, one per line (editing
+a reason changes nothing; no list is the digest of the empty text), and the same commands refuse a run
+made with another list or one that does not say. This digest stays in the private run folder: it
+never enters `eval/results/`, for the reason a list digest is kept out of `index.json`.
+
+OCR runs are not affected by either digest: they do not point into the export and learn nothing.
+The consequence is a working rule: the category runs are made after both the export and the
+exclusion list are final, and a later correction to either means new category runs.
 
 ## Consequences
 
 - The results files carry `results_version` 3; a reader of an older folder can tell it was made
   without the guards.
 - A list file with a mistake stops the evaluation instead of quietly changing what is scored.
-- Category runs made before the final export cannot be scored and have to be made again; this is
-  intended.
+- Category runs made before the final export or the final exclusion list cannot be scored and have
+  to be made again; this is intended.
 - The adjustment lines' removal from the ground truth and the new document version are the app's
   work (a separate change); the harness reads both forms, so it does not depend on the order in which
   the two changes land.
