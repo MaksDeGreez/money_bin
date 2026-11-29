@@ -16,9 +16,10 @@ runs it is told to compare and those that differ in one setting, and writes:
   the name normalisation (`text.NORMALISATION_VERSION`) the numbers were made with;
 - `OUT/tables/*.md` and `*.csv`, generated from those JSON files.
 
-An item-category run must name the export it was made from (`ground_truth_sha256` in its
-`run.json`, the digest of the `ground_truth.jsonl` it read): its positions point into that export's
-item lists, so a run made from another export, or one that does not say, is refused.
+An item-category run must name the export it was made from and the exclusion list it was made with
+(`ground_truth_sha256` and `excluded_sha256` in its `run.json`): its positions point into that
+export's item lists, and its label memory and examples learned every receipt that was not listed.
+A run made from another export or with another list, or one that does not say, is refused.
 
 Files in those subfolders that this run did not write are removed, so the folder always matches the
 inputs. The same inputs give byte-identical files. `--check` validates the inputs and prints what
@@ -252,23 +253,23 @@ def public_name(name: Any) -> Any:
     return name
 
 
-def check_category_exports(runs: list[Run], export_sha256: str | None) -> None:
-    """Refuse an item-category run made from another ground-truth export, or that does not say:
-    its positions point into that export's item lists."""
+def check_category_runs(
+    runs: list[Run], export_sha256: str | None, lists: guards.ReceiptLists
+) -> None:
+    """Refuse an item-category run made from another ground-truth export or with another exclusion
+    list, or that does not say (`guards.check_made_with`)."""
     for run_item in runs:
         if run_item.task != "item_categories":
             continue
-        digest = run_item.meta.get("ground_truth_sha256")
-        if not isinstance(digest, str) or not digest:
-            raise UsageError(
-                f"{run_item.run_id}: run.json does not name the ground-truth export it was made "
-                "from (ground_truth_sha256); make the run again from the current export"
+        try:
+            guards.check_made_with(
+                run_item.meta, export_sha256, lists.excluded_sha256, run_item.run_id
             )
-        if digest != export_sha256:
+        except UsageError as error:
             raise UsageError(
-                f"{run_item.run_id}: made from another ground-truth export than "
-                f"{GROUND_TRUTH_FILE}; make the run again from the current export"
-            )
+                f"{error}; make the category runs again from the current {GROUND_TRUTH_FILE} "
+                "and exclusion list"
+            ) from None
 
 
 def check_report(
@@ -339,7 +340,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any] | 
     truth = GroundTruth(records, receipts)
     runs = discover_runs(runs_dir)
     export_sha256 = file_sha256(truth_dir / GROUND_TRUTH_FILE)
-    check_category_exports(runs, export_sha256)
+    check_category_runs(runs, export_sha256, lists)
     declared = [tuple(pair) for pair in args.compare]
     comparison_file = args.comparisons or runs_dir / "comparisons.txt"
     if args.comparisons is not None and not comparison_file.is_file():

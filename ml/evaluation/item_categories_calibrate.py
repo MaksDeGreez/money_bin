@@ -23,8 +23,9 @@ personal labels. The console prints counts and the share of items that
 would pass a 95% threshold on these same items, which is optimistic: fit on
 one part of the labelled receipts and evaluate on another (`--ids`).
 
-The run must have been made from the ground-truth export given (`ground_truth_sha256` in its
-`run.json`): its positions point into that export's item lists. Receipts on the exclusion list
+The run must have been made from the ground-truth export given and with the same exclusion list
+(`ground_truth_sha256` and `excluded_sha256` in its `run.json`): its positions point into that
+export's item lists. Receipts on the exclusion list
 (`--excluded`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
 `evaluation.guards`) are dropped first, their prediction lines included, so they are never fitted
 on (this command reads no receipt set, so the list's ids are not checked against one).
@@ -49,8 +50,6 @@ from evaluation.common import (
 )
 from evaluation.item_categories_run import (
     TASK,
-    check_export,
-    export_digest,
     prefilled_by_run,
     read_ground_truth_counted,
 )
@@ -145,9 +144,9 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         raise UsageError("--out is inside a git repository")
     summary, every_line = read_run(args.run.expanduser())
     ground_truth = args.ground_truth.expanduser()
-    export_sha256 = export_digest(ground_truth)
-    check_export(summary, export_sha256, "the run")
+    export_sha256 = guards.export_digest(ground_truth)
     lists = guards.read_exclusions(args.excluded)
+    guards.check_made_with(summary, export_sha256, lists.excluded_sha256, "the run")
     print(lists.describe_excluded(), file=out)
     predictions = [line for line in every_line if line.get("receipt_id") not in lists.excluded]
     receipts, _ = read_ground_truth_counted(ground_truth, lists.excluded)

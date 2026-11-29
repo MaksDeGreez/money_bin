@@ -38,12 +38,13 @@ category and how precise that shared category is (the auto-accept rule "all agre
 run's accuracy where they disagree, and each pair's agreement. Item names never appear in
 `run.json` or on the console; the folder must be outside any git repository.
 
-Every input must have been made from the ground-truth export given (`ground_truth_sha256` in its
-`run.json`; the positions point into that export's item lists), and the combined run records the
-same digest. Receipts on the exclusion list (`--excluded`, default
-`~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists; `evaluation.guards`) are
-dropped first, their prediction lines included, before the keys, the labels or the costs are
-computed (this command reads no receipt set, so the list's ids are not checked against one).
+Every input must have been made from the ground-truth export given and with the same exclusion
+list (`ground_truth_sha256` and `excluded_sha256` in its `run.json`; the positions point into that
+export's item lists), and the combined run records both digests. Receipts on the exclusion list
+(`--excluded`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
+`evaluation.guards`) are dropped first, their prediction lines included, before the keys, the
+labels or the costs are computed (this command reads no receipt set, so the list's ids are not
+checked against one).
 """
 
 import argparse
@@ -67,8 +68,6 @@ from evaluation.common import UsageError, inside_git_repository, read_jsonl, wri
 from evaluation.item_categories_run import (
     TASK,
     categoriser_entries,
-    check_export,
-    export_digest,
     prefilled_by_run,
     read_ground_truth_counted,
     run_categorisers,
@@ -416,7 +415,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     if inside_git_repository(runs_dir):
         raise UsageError("--out is inside a git repository; run folders hold receipt content")
     ground_truth = args.ground_truth.expanduser()
-    export_sha256 = export_digest(ground_truth)
+    export_sha256 = guards.export_digest(ground_truth)
     lists = guards.read_exclusions(args.excluded)
     print(lists.describe_excluded(), file=out)
     read = [read_input(path.expanduser()) for path in args.run]
@@ -424,7 +423,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     if len(set(names)) != len(names):
         raise UsageError("the same run is given twice")
     for one in read:
-        check_export(dict(one.summary), export_sha256, one.name)
+        guards.check_made_with(dict(one.summary), export_sha256, lists.excluded_sha256, one.name)
     inputs = [without_receipts(one, lists.excluded) for one in read]
     items_excluded = len(
         set().union(*(set(one.candidates) for one in read))
@@ -556,6 +555,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         ],
         "categorisers": categorisers,
         "ground_truth_sha256": export_sha256,
+        "excluded_sha256": lists.excluded_sha256,
         # Every categoriser behind every input, for the harness's pre-fill rule.
         "combined_from": [
             entry for one in inputs for entry in categoriser_entries(dict(one.summary))

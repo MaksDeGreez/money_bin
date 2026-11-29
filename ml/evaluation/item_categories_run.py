@@ -37,8 +37,10 @@ The run folder `OUT/<run id>/` gets:
   categories version, `combined_from` when another categoriser shaped the
   answers (the label memory that supplied examples, a verified run's
   categorisers), `ground_truth_sha256` (the digest of the export read: the
-  positions point into its item lists, and the evaluation harness refuses a run
-  made from another export), git commit, whether the scores
+  positions point into its item lists) and `excluded_sha256` (the digest of the
+  exclusion list's ids: the memory and the examples learned every receipt not on
+  it); the evaluation harness refuses a run made from another export or with
+  another list. Then the git commit, whether the scores
   are calibrated, counts, timings and, for a hosted backend, the cost.
 
 With `--backend decisions` (a decision model on OpenRouter, `DECISIONS_MODEL`
@@ -48,7 +50,7 @@ similar items already labelled in EARLIER receipts, from the label memory's
 store, shown to the model as examples) and `--verify RUN_DIR` (instead of
 categorising, check the candidates another run gave each item: one yes/no
 question per candidate, its probability the new score; the verified run must
-have been made from the same export). Only item names and
+have been made from the same export and with the same exclusion list). Only item names and
 the category text are sent (`app.categorise.decisions`).
 
 The folder must be outside any git repository (item names are receipt
@@ -87,7 +89,6 @@ from evaluation.common import (
     timing_summary,
     write_private_json,
 )
-from evaluation.inputs import file_sha256
 from evaluation.label_memory import PRIOR_AGREEING, PRIOR_DISAGREEING, LabelMemory
 from evaluation.ocr_run import _open_private, git_commit, make_run_dir, run_id_for
 
@@ -238,24 +239,6 @@ def read_ground_truth_counted(
                 )
             )
     return receipts, len(dropped)
-
-
-def export_digest(path: Path) -> str:
-    """The SHA-256 of the ground-truth export a run is made from (`ground_truth_sha256`)."""
-    digest = file_sha256(path)
-    if digest is None:
-        raise UsageError(f"ground-truth file not found: {path.name}")
-    return digest
-
-
-def check_export(summary: dict[str, Any], export_sha256: str | None, what: str) -> None:
-    """Refuse a run made from another ground-truth export, or one that does not say which: its
-    positions point into that export's item lists."""
-    digest = summary.get("ground_truth_sha256")
-    if not isinstance(digest, str) or not digest:
-        raise UsageError(f"{what} does not name the ground-truth export it was made from")
-    if digest != export_sha256:
-        raise UsageError(f"{what} was made from another ground-truth export")
 
 
 def _time_order(receipt: Receipt) -> tuple[int, str, str]:
@@ -499,7 +482,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     print(lists.describe_excluded(), file=out)
     ids = guards.read_id_list(args.ids) if args.ids else None
     ground_truth = args.ground_truth.expanduser()
-    export_sha256 = export_digest(ground_truth)
+    export_sha256 = guards.export_digest(ground_truth)
     in_ground_truth, excluded_receipts = read_ground_truth_counted(ground_truth, lists.excluded)
     receipts = select(
         in_ground_truth,
@@ -532,7 +515,9 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     proposals = read_proposals(args.verify) if args.verify else None
     verified = read_summary(args.verify) if args.verify else None
     if verified is not None:
-        check_export(verified, export_sha256, f"--verify: {args.verify.name}")
+        guards.check_made_with(
+            verified, export_sha256, lists.excluded_sha256, f"--verify: {args.verify.name}"
+        )
     try:
         settings = Settings(**overrides)
     except ValidationError as error:
@@ -612,6 +597,9 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         "prompt_versions": dict(sorted(prompt_versions.items())),
         "categories_version": categories_version(categories),
         "ground_truth_sha256": export_sha256,
+        # The exclusion list the run was made with (`guards.excluded_sha256`): the harness,
+        # `--verify`, `combine` and `calibrate` refuse a run made with another one.
+        "excluded_sha256": lists.excluded_sha256,
         "score_kinds": dict(sorted(kinds.items())),
         "calibrated": bool(calibrated_calls) and all(calibrated_calls),
         "calibration": None
