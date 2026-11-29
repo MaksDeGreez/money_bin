@@ -55,7 +55,7 @@ section.review-section aria-labelledby=dom_id(receipt, :booking_heading)
           - if transaction.account.archived?
             = ui_badge "Archived account", tone: :muted
           - unless candidate.matches_total
-            = ui_badge "#{found.receipt.card_slip? ? 'Slip total' : 'Items sum to'} #{receipt_money(found.receipt.booking_total, currency)}", tone: :danger
+            = ui_badge "#{receipt_booking_total_label(found.receipt)} #{receipt_money(found.receipt.booking_total, currency)}", tone: :danger
           = link_to "Transaction ##{transaction.id}", transaction_path(transaction), target: "_blank", rel: "noopener", class: "text-xs"
         ul.booking-option-lines aria-label="Its lines now"
           - transaction.lines.each do |line|
@@ -67,7 +67,7 @@ section.review-section aria-labelledby=dom_id(receipt, :booking_heading)
           li Accepting replaces these lines with the receipt's items.
           - unless candidate.matches_total
             li.text-danger-display
-              = found.receipt.card_slip? ? "Accepting onto it is refused: the slip's total is not its amount." : "Accepting onto it is refused until the items sum to its amount."
+              = found.receipt.card_slip? ? "Accepting onto it is refused: the slip's total is not its amount." : "Accepting onto it is refused until the items (with the receipt's adjustment) sum to its amount."
 
     - if linked.any?
       = render "ui/callout", tone: :signal do

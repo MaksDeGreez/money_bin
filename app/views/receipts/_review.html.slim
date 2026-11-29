@@ -192,6 +192,19 @@ section.review-panel id=dom_id(receipt, :data) aria-label="Receipt review"
       = ui_button variant: :ghost, size: :sm, class: "mt-2", data: { action: "line-items#add", line_items_target: "addButton" } do
         = ui_icon "plus"
         span Add a row
+      / The receipt's own discount or rounding, apart from the items: total = items + adjustment.
+      div class="mt-4 grid max-w-xl gap-3 sm:grid-cols-2"
+        .field
+          = f.label :adjustment_amount, "Adjustment"
+          = f.money_field :adjustment_amount, data: { money_totals_adjustment: true }
+          = f.error_for :adjustment_amount
+        .field
+          = f.label :adjustment_kind, "Kind of adjustment"
+          = f.select :adjustment_kind, [ [ "Discount", "discount" ], [ "Rounding", "rounding" ] ], { include_blank: "None" }
+          = f.error_for :adjustment_kind
+      p.field-hint.mt-1
+        | A discount on the whole receipt (negative) or the register's rounding of the total (within ±0.10), when the
+        |  receipt prints one below the items. Not an item: the total is the items plus this.
 
     - if transaction.nil? && !review&.conflict?
       = render "receipts/booking", receipt:, form_receipt:, review:, account:, found: receipt_link_candidates(receipt, review)
@@ -200,10 +213,12 @@ section.review-panel id=dom_id(receipt, :data) aria-label="Receipt review"
 
     ruby:
       items_sum = form_receipt.kept_items.sum(BigDecimal("0")) { |item| item.amount || 0 }
+      adjustment = slip ? BigDecimal("0") : form_receipt.adjustment
       figures = [
         { label: "Items", value: receipt_money(items_sum, currency), target: "sum", hidden: slip, data: { receipt_review_target: "itemsOnly" } },
+        { label: "Adjustment", value: receipt_money(adjustment, currency), target: "adjustment", hidden: slip, data: { receipt_review_target: "itemsOnly" } },
         { label: "Total", value: (form_receipt.total ? receipt_money(form_receipt.total, currency) : "—"), target: "total" },
-        { label: "Difference", value: (form_receipt.total ? receipt_money(form_receipt.total - items_sum, currency) : "—"),
+        { label: "Difference", value: (form_receipt.total ? receipt_money(form_receipt.total - items_sum - adjustment, currency) : "—"),
           target: "difference", hidden: slip, data: { receipt_review_target: "itemsOnly" } }
       ]
       figures << { label: "QR total", value: receipt_money(form_receipt.qr_total, currency), target: "qrTotal" } if form_receipt.qr_total

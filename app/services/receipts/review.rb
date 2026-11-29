@@ -9,7 +9,7 @@ module Receipts
   #   review.ground_truth # the Receipts::SaveGroundTruth result after "Save as ground truth"
   #
   # `form_params` are the form's fields: the header (kind, merchant_name, issued_at, total, currency,
-  # fiscal_number, receipt_number, card_last4, incomplete, category_id), `items_attributes` (id, name,
+  # fiscal_number, receipt_number, card_last4, incomplete, category_id, adjustment_amount, adjustment_kind), `items_attributes` (id, name,
   # quantity, unit_price, discount, amount, category_id, _destroy), `lock_version` (the receipt's version the
   # page was rendered from), `transaction_lock_version` (for a reviewed receipt, its transaction's), and
   # `account_id` and `remove_items` (the confirmation that turning a receipt with items into a card slip
@@ -34,7 +34,11 @@ module Receipts
   # - An item whose category a person set or changed gets `accepted_by_user`; a new row gets a position after
   #   every item and every OCR item, so position N still names item N of `ocr_raw`. Blank new rows are left out.
   # - A card slip has no items: a receipt with items becomes a slip only with `remove_items`, and then they are
-  #   removed by this save. Only a slip keeps a category of its own; other kinds have it cleared.
+  #   removed by this save. Only a slip keeps a category of its own; other kinds have it cleared. A slip has no
+  #   adjustment either: saving one as a slip clears it.
+  # - The adjustment (Receipt#adjustment) is a signed money field (blank is 0) with its kind; a zero clears the
+  #   kind. An amount without a kind, a rounding beyond ±0.10 and a discount that is not negative are errors on
+  #   their fields (the model's rules), with the typed values kept.
   # - The save always writes the receipt row, so its `lock_version` moves and an older form is refused.
   # - "Accept" saves and then runs Receipts::Accept, in one database transaction: a refusal (TotalMismatch,
   #   no account, ...) leaves nothing saved, and the typed values stay on the form with the reason.
@@ -61,7 +65,8 @@ module Receipts
   # the receipt itself when the values could be assigned, or a detached copy when the receipt changed under
   # the form (conflict) or may not be edited now (OCR running), so the typed values are never lost.
   class Review
-    HEADER_FIELDS = %i[kind merchant_name issued_at total currency fiscal_number receipt_number card_last4 incomplete category_id].freeze
+    HEADER_FIELDS = %i[kind merchant_name issued_at total currency fiscal_number receipt_number card_last4 incomplete category_id
+      adjustment_amount adjustment_kind].freeze
     ITEM_FIELDS = %i[id name quantity unit_price discount amount category_id _destroy].freeze
     MONEY_ITEM_FIELDS = %i[unit_price discount amount].freeze
     NUMERIC_ITEM_FIELDS = (MONEY_ITEM_FIELDS + %i[quantity]).freeze
@@ -309,7 +314,19 @@ module Receipts
         attributes[:kind] = attributes[:kind].presence if attributes.key?(:kind)
         attributes[:card_last4] = attributes[:card_last4].to_s.strip.presence if attributes.key?(:card_last4)
         attributes[:issued_at] = issued_at(attributes[:issued_at]) if attributes.key?(:issued_at)
+        adjustment(attributes)
         attributes
+      end
+
+      # Blank is no adjustment (0); a readable zero clears the kind, so "0" with a kind left chosen is no error.
+      def adjustment(attributes)
+        attributes[:adjustment_kind] = attributes[:adjustment_kind].presence if attributes.key?(:adjustment_kind)
+        return unless attributes.key?(:adjustment_amount)
+
+        amount = money(:adjustment_amount, attributes[:adjustment_amount]) || "0"
+        attributes[:adjustment_amount] = amount
+        number = BigDecimal(amount, exception: false)
+        attributes[:adjustment_kind] = nil if number&.zero?
       end
 
       def issued_at(text)
@@ -413,6 +430,7 @@ module Receipts
       def assign_slip(target)
         if target.card_slip?
           target.items.each(&:mark_for_destruction) if remove_items?
+          target.assign_attributes(adjustment_amount: 0, adjustment_kind: nil)
         else
           target.category_id = nil
         end
