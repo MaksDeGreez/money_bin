@@ -42,10 +42,13 @@ class GroundTruthExport
 
   def call
     raise Error, "Usage: an output folder is needed" if @out_dir.blank?
-    raise Error, "The output folder is inside a git repository; choose one outside it." if PrivateFolder.inside_git_repository?(@out_dir)
 
-    PrivateFolder.create(@out_dir)
-    count = write(File.join(@out_dir, FILE_NAME))
+    # Resolved once: the folder checked is the folder written to.
+    dir = PrivateFolder.resolve(@out_dir)
+    raise Error, "The output folder is inside a git repository; choose one outside it." if PrivateFolder.inside_git_repository?(dir)
+
+    PrivateFolder.create(dir)
+    count = write(dir.join(FILE_NAME).to_s)
     @output.puts "Ground-truth export: #{count} records written to #{FILE_NAME}"
     count
   end

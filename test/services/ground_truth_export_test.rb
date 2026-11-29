@@ -141,6 +141,27 @@ class GroundTruthExportTest < ActiveSupport::TestCase
     FileUtils.remove_entry(outside) if outside
   end
 
+  test "a link followed by .. is resolved by the filesystem: the folder checked is the folder written to" do
+    checkout = File.join(@root, "checkout")
+    FileUtils.mkdir_p(File.join(checkout, ".git"))
+    FileUtils.mkdir_p(File.join(checkout, "nested", "deeper"))
+    outside = Dir.mktmpdir("ground-truth-export-dotdot")
+    link = File.join(outside, "link")
+    File.symlink(File.join(checkout, "nested", "deeper"), link)
+    sneaky = File.join(link, "..", "out")
+
+    assert_equal Pathname(File.join(checkout, "nested", "out")).expand_path.to_s.delete_prefix("/private"),
+      PrivateFolder.resolve(sneaky).to_s.delete_prefix("/private"), "through the link, then up from where it points"
+    assert PrivateFolder.inside_git_repository?(sneaky), "a textual expansion would say outside/out"
+    assert_raises(GroundTruthExport::Error) { export(sneaky) }
+    assert_not File.exist?(File.join(checkout, "nested", "out")), "nothing is written inside the checkout"
+
+    assert_equal 2, export(File.join(outside, "plain", "..", "fine"))
+    assert File.exist?(File.join(outside, "fine", GroundTruthExport::FILE_NAME))
+  ensure
+    FileUtils.remove_entry(outside) if outside
+  end
+
   test "the rake task needs a folder" do
     Rails.application.load_tasks if Rake::Task.tasks.none? { |task| task.name == "receipts:export_ground_truth" }
     task = Rake::Task["receipts:export_ground_truth"]
