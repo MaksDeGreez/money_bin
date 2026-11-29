@@ -156,7 +156,7 @@ def test_a_script_swap_counts_in_cer_plain_only(inputs: dict[str, Path]) -> None
     assert (items["cer_plain"]["numerator"], items["cer_plain"]["denominator"]) == (5, 27)
     assert index is not None
     assert index["inputs"]["matching"]["normalisation_version"] == NORMALISATION_VERSION == 2
-    assert index["results_version"] == RESULTS_VERSION == 3
+    assert index["results_version"] == RESULTS_VERSION == 4
 
 
 def test_intervals_bracket_the_value(inputs: dict[str, Path]) -> None:
@@ -273,6 +273,8 @@ def test_exclusions(tmp_path: Path) -> None:
         "unchecked": 1,
         "not_in_receipt_set": 1,
         "excluded_listed": 0,
+        "categories_reviewed": 0,
+        "categories_not_reviewed": 0,
     }
 
 
@@ -584,6 +586,8 @@ def test_item_category_metrics_worked_by_hand(category_inputs: dict[str, Path]) 
     cats = result(category_inputs, "cats")
     assert cats["counts"] == {
         "receipts": 2,
+        "receipts_reviewed": 0,
+        "receipts_not_reviewed": 2,
         "receipts_not_in_receipt_set": 0,
         "receipts_excluded_listed": 0,
         "receipts_excluded_prefilled": 1,
@@ -1023,6 +1027,102 @@ def test_unknown_categoriser_is_left_out_of_every_category_run(
     counts = result(category_inputs, "cats")["counts"]
     assert counts["receipts_excluded_prefilled"] == 2
     assert counts["receipts_excluded_prefilled_unknown"] == 1
+
+
+# --- the categories-reviewed mark ----------------------------------------------------------
+
+REVIEWED_AT = "2026-11-20T09:30:00+02:00"
+
+
+def category_truth_lines(category_inputs: dict[str, Path]) -> list[dict[str, Any]]:
+    text = (category_inputs["truth"] / "ground_truth.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def test_a_reviewed_record_is_scored_for_the_categoriser_that_prefilled_it(
+    category_inputs: dict[str, Path],
+) -> None:
+    lines = category_truth_lines(category_inputs)
+    assert lines[2]["categories_prefilled_by"] == "cat-model"  # the run's own model
+    lines[2]["categories_reviewed_at"] = REVIEWED_AT
+    fx.write_truth(category_inputs["truth"], lines)
+
+    index, console = run_harness(category_inputs)
+    counts = result(category_inputs, "cats")["counts"]
+    assert counts["receipts"] == 3
+    assert counts["receipts_excluded_prefilled"] == 0
+    assert (counts["receipts_reviewed"], counts["receipts_not_reviewed"]) == (1, 2)
+    assert result(category_inputs, "cats")["headline"]["items"] == 4
+    assert index is not None
+    truth = index["inputs"]["ground_truth"]
+    # Manual records with categories: r1, r2 and the slip r3.
+    assert (truth["categories_reviewed"], truth["categories_not_reviewed"]) == (1, 2)
+    assert "manual records with categories: 1 reviewed, 2 not reviewed" in console
+    assert "scored receipts reviewed 1, not reviewed 2" in console
+    table = (category_inputs["out"] / "tables" / "item_categories.csv").read_text(encoding="utf-8")
+    assert "Left out (pre-fill),Reviewed receipts," in table.splitlines()[0]
+
+
+def test_a_reviewed_record_counts_even_for_an_unknown_categoriser(
+    category_inputs: dict[str, Path],
+) -> None:
+    lines = category_truth_lines(category_inputs)
+    lines[1]["categories_prefilled_by"] = "source:unknown"
+    lines[1]["categories_reviewed_at"] = REVIEWED_AT
+    fx.write_truth(category_inputs["truth"], lines)
+    run_harness(category_inputs)
+    counts = result(category_inputs, "cats")["counts"]
+    # r1 reviewed: scored; r2 (pre-filled by the run's model, not reviewed): still left out.
+    assert counts["receipts_excluded_prefilled"] == 1
+    assert counts["receipts_excluded_prefilled_unknown"] == 0
+    assert (counts["receipts"], counts["receipts_reviewed"]) == (2, 1)
+
+
+def test_the_ocr_side_of_a_reviewed_record_keeps_the_prefill_rule(tmp_path: Path) -> None:
+    doc = fx.document("fiscal", [fx.item("A", "1.00", G)], merchant="Shop")
+    line = fx.truth_line(
+        "rcpt_000001",
+        "manual",
+        doc,
+        prefilled_by="vendor/model-x",
+        categories_prefilled_by="vendor/model-x",
+        categories_reviewed_at=REVIEWED_AT,
+    )
+    truth = truth_for(tmp_path, [line])
+    run = a_run(tmp_path, model="vendor/model-x")
+    assert truth.items("rcpt_000001", run).excluded_prefilled
+    assert truth.field("rcpt_000001", run, "merchant").excluded_prefilled
+    assert truth.field("rcpt_000001", run, "kind").excluded_prefilled
+    chosen = truth.categories("rcpt_000001", run)
+    assert chosen.record is not None and not chosen.excluded_prefilled
+    assert chosen.record.categories_prefilled_by == "vendor/model-x", "the record says what it was"
+
+
+def test_reading_the_reviewed_mark(tmp_path: Path) -> None:
+    doc = fx.document("fiscal", [fx.item("A", "1.00", G)])
+    reviewed = fx.truth_line("rcpt_000001", "manual", doc, categories_reviewed_at=REVIEWED_AT)
+    empty = fx.truth_line("rcpt_000002", "manual", doc, categories_reviewed_at="")
+    older = fx.truth_line("rcpt_000003", "manual", doc)
+    del older["categories_reviewed_at"]  # an export from before the mark
+    records, _ = read_ground_truth(fx.write_truth(tmp_path, [reviewed, empty, older]))
+    assert [record.categories_reviewed for record in records] == [True, False, False]
+
+
+def test_reviewed_output_is_byte_identical(
+    category_inputs: dict[str, Path], tmp_path: Path
+) -> None:
+    lines = category_truth_lines(category_inputs)
+    lines[2]["categories_reviewed_at"] = REVIEWED_AT
+    fx.write_truth(category_inputs["truth"], lines)
+    run_harness(category_inputs)
+    first = {
+        p.relative_to(category_inputs["out"]): p.read_bytes()
+        for p in category_inputs["out"].rglob("*.*")
+    }
+    second_out = tmp_path / "second"
+    run_harness({**category_inputs, "out": second_out})
+    second = {p.relative_to(second_out): p.read_bytes() for p in second_out.rglob("*.*")}
+    assert first == second
 
 
 def test_imported_records_never_give_categories(tmp_path: Path) -> None:

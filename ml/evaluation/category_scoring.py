@@ -171,6 +171,7 @@ def build_rows(
             counts["receipts_without_category_truth"] += 1
             continue
         counts["receipts"] += 1
+        counts["receipts_reviewed" if record.categories_reviewed else "receipts_not_reviewed"] += 1
         scored.add(receipt_id)
         if record.document.get("kind") == "card_slip":
             label = record.document.get("category_slug")
@@ -198,6 +199,8 @@ def build_rows(
     counts["unmatched_lines"] = sum(1 for key in lines if key not in used and key[0] in scored)
     keys = (
         "receipts",
+        "receipts_reviewed",
+        "receipts_not_reviewed",
         "receipts_not_in_receipt_set",
         "receipts_excluded_listed",
         "receipts_excluded_prefilled",

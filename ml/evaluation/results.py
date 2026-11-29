@@ -36,8 +36,11 @@ from typing import Any
 # 3: the evaluation guards: `inputs.excluded_receipts`, `inputs.sideways_receipts`,
 # `inputs.ground_truth.excluded_listed`, the segments `sideways` and `upright`, the item metrics
 # `unit_price_match` and `quantity_match`, receipt-level adjustment lines no longer items, and the
-# sum check against the total or the total less the adjustment.
-RESULTS_VERSION = 3
+# sum check against the total or the total less the adjustment. 4: the categories-reviewed mark:
+# `inputs.ground_truth.categories_reviewed` and `categories_not_reviewed`, a category run's counts
+# `receipts_reviewed` and `receipts_not_reviewed`, and a reviewed record's categories scored for
+# every categoriser.
+RESULTS_VERSION = 4
 FLOAT_PLACES = 6
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -311,6 +314,8 @@ GROUND_TRUTH = obj(
         "unchecked": integer(),
         "not_in_receipt_set": integer(),
         "excluded_listed": integer(),
+        "categories_reviewed": integer(),
+        "categories_not_reviewed": integer(),
     }
 )
 MATCHING = obj(
