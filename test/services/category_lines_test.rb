@@ -53,6 +53,10 @@ class CategoryLinesTest < ActiveSupport::TestCase
     error = assert_raises(CategoryLines::Unspreadable) { lines(%w[1.00], "-2.00") }
     assert_equal "the adjustment would take a line below zero", error.message
     assert_raises(CategoryLines::Unspreadable, "the kopeck left would take one below zero") { lines(%w[0.01 0.01 0.01], "-0.04") }
+    # 2.99 over three lines of 1.00: 0.99 each toward zero, the 2 kopecks left to the first line take it to -0.01,
+    # although the booked total (0.01) is still positive and another split would book it.
+    error = assert_raises(CategoryLines::Unspreadable) { lines(%w[1.00 1.00 1.00], "-2.99") }
+    assert_equal "the adjustment would take a line below zero", error.message
     assert_equal({}, lines(%w[1.00 2.00], "-3.00"), "every line brought to exactly zero is dropped")
   end
 

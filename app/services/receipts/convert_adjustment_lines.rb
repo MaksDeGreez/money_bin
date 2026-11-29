@@ -17,27 +17,34 @@ module Receipts
   #   are. This is the one change to a manual record that is not a person saving it again.
   # - A line whose amount is exactly zero is removed and sets no adjustment.
   # - The whole receipt is refused (both copies left as they are, the reason reported) when either copy breaks a
-  #   rule about the line: more than one such line, an amount that is null or unreadable, a quantity, a unit price
-  #   or a non-zero discount on the line, an adjustment already there, no other item left, a card slip, a rounding
+  #   rule about the line: a card slip, more than one such line, an amount that is null or unreadable, a quantity,
+  #   a unit price or a non-zero discount on the line, an adjustment already there, no other item left, a rounding
   #   beyond ±0.10, a discount that is not negative; or when the converted copy is not valid.
   # - Only the receipt copy is skipped (the ground truth is still converted) when the receipt is booked, not
   #   `extracted`, or has OCR queued, running or held in a batch.
   # - A `dps_xml` record with such a line is reported and never changed. Copies whose amounts or kinds differ are
   #   each converted by their own values, and the difference is reported.
+  # - A name that is not exactly one of NAMES but has the same ItemName.key (another case, punctuation, look-alike
+  #   letters) is never converted: such receipts are listed apart as near misses, for a person to look at.
   #
-  # The report file (`adjustment-conversion-<UTC time>[-dry-run].txt` in REPORT_DIR, outside every git repository,
-  # mode 0600) is opened before anything is written; it lists per receipt the id, what moved with its amount and
-  # kind, or the reason. The console gets counts and receipt ids only. Active Record's SQL log is silenced while it
-  # runs (the documents hold item names). A second run finds nothing left to convert.
+  # The report (`adjustment-conversion-<UTC time>-<random>[-dry-run].txt` in REPORT_DIR, outside every git
+  # repository, mode 0600) is created under that final name before any receipt is touched, and each receipt's
+  # line is written and flushed to it before that receipt's transaction commits; nothing removes it, so a run that
+  # stops partway leaves the record of what it did (and says it did not finish). The console gets counts and
+  # receipt ids only. Active Record's SQL log is silenced while it runs (the documents hold item names). A second
+  # run changes nothing: what was converted has no line left, and the receipts it skipped, refused or only
+  # reported are found and reported again, unchanged.
   class ConvertAdjustmentLines
     NAMES = { "Округлення" => "rounding", "Знижка" => "discount" }.freeze
     OUTCOMES = {
       converted: "converted",
-      receipt_skipped: "ground truth only (the receipt copy skipped: booked, not extracted, or OCR queued)",
+      record_only: "ground truth converted, the receipt copy skipped (booked, not extracted, or OCR queued)",
+      receipt_skipped: "receipt copy skipped, nothing to convert in the record",
       refused: "refused (both copies left as they are)",
       tax_record_only: "only a tax-service record has the line (never changed)",
       failed: "failed"
     }.freeze
+    LISTED = %i[record_only receipt_skipped refused tax_record_only failed].freeze
 
     class Error < StandardError; end
     # The receipt cannot be converted; both copies stay as they are.
@@ -47,11 +54,10 @@ module Receipts
     # where the line is in the list.
     Line = Data.define(:kind, :amount, :index)
 
-    Report = Struct.new(:dry_run, :counts, :ids, :lines) do
-      def count(outcome, receipt_id, text)
+    Report = Struct.new(:dry_run, :counts, :ids, :near_misses, :path) do
+      def count(outcome, receipt_id)
         counts[outcome] += 1
         ids[outcome] << receipt_id
-        lines << "receipt #{receipt_id}: #{text}"
       end
 
       def [](outcome) = counts.fetch(outcome)
@@ -61,10 +67,10 @@ module Receipts
       def summary
         head = "Adjustment line conversion#{' (dry run)' if dry_run}: " \
           "#{OUTCOMES.map { |outcome, label| "#{counts[outcome]} #{label}" }.join(', ')}"
-        listed = %i[receipt_skipped refused tax_record_only failed].filter_map do |outcome|
-          "#{outcome}: #{ids[outcome].join(', ')}" if ids[outcome].any?
-        end
-        [ head, *listed, footer ].join("\n")
+        listed = LISTED.filter_map { |outcome| "#{outcome}: #{ids[outcome].join(', ')}" if ids[outcome].any? }
+        misses = "Near misses (a name like an adjustment line, not exactly one, never converted): #{near_misses.size}"
+        misses += " (#{near_misses.keys.join(', ')})" if near_misses.any?
+        [ head, *listed, misses, footer ].join("\n")
       end
 
       def footer
@@ -88,13 +94,30 @@ module Receipts
 
     def call
       path = report_path
-      report = Report.new(@dry_run, OUTCOMES.keys.index_with { 0 }, OUTCOMES.keys.index_with { [] }, [])
-      changed = PrivateFolder.write_file(path) do |file|
-        ids = quietly { @dry_run ? rolled_back { convert_all(report) } : convert_all(report) }
-        file.puts "Adjustment line conversion#{' (dry run)' if @dry_run}, #{@now.utc.iso8601}"
-        report.lines.each { |line| file.puts line }
-        file.puts report.summary
-        ids
+      file = open_report(path)
+      report = Report.new(@dry_run, OUTCOMES.keys.index_with { 0 }, OUTCOMES.keys.index_with { [] }, {}, path)
+      finished = false
+      changed = []
+      begin
+        write(file, "Adjustment line conversion#{' (dry run)' if @dry_run}, started #{@now.utc.iso8601}")
+        changed = quietly do
+          report.near_misses.replace(near_misses)
+          write_near_misses(file, report.near_misses)
+          write(file, "Receipts:")
+          @dry_run ? rolled_back { convert_all(file, report) } : convert_all(file, report)
+        end
+        write(file, report.summary)
+        finished = true
+      ensure
+        unless finished
+          begin
+            write(file, "The run did not finish: the receipts above were done (and committed unless it was a dry run); " \
+              "the others were not touched.")
+          rescue StandardError
+            # The file cannot take more; what was written stays.
+          end
+        end
+        file.close
       end
       # The open pages of the receipts whose rows changed refresh (Receipts::LiveUpdate).
       changed.each { |id| LiveUpdate.changed(Receipt.find(id)) } unless @dry_run
@@ -104,29 +127,58 @@ module Receipts
     end
 
     private
-      # The folder is checked and created before anything is read or written.
+      # The folder is resolved once, checked, created, and the report's unique name chosen in it, before anything
+      # is read or written.
       def report_path
         raise Error, "Usage: a folder for the report is needed" if @report_dir.blank?
-        if PrivateFolder.inside_git_repository?(@report_dir)
+
+        dir = PrivateFolder.resolve(@report_dir)
+        if PrivateFolder.inside_git_repository?(dir)
           raise Error, "The report folder is inside a git repository; choose one outside it (the report lists amounts)."
         end
 
-        PrivateFolder.create(@report_dir)
-        File.join(@report_dir, "adjustment-conversion-#{@now.utc.strftime('%Y%m%dT%H%M%SZ')}#{'-dry-run' if @dry_run}.txt")
+        PrivateFolder.create(dir)
+        raise Error, "The report folder is not a folder." unless dir.directory?
+
+        name = "adjustment-conversion-#{@now.utc.strftime('%Y%m%dT%H%M%SZ')}-#{SecureRandom.hex(3)}#{'-dry-run' if @dry_run}.txt"
+        dir.join(name).to_s
+      rescue PrivateFolder::Unresolvable, SystemCallError
+        raise Error, "The report folder cannot be used (it cannot be created, or a link on its path points nowhere)."
       end
 
-      def convert_all(report)
+      def open_report(path)
+        PrivateFolder.create_file(path)
+      rescue SystemCallError
+        raise Error, "The report file cannot be created in the report folder; nothing was converted."
+      end
+
+      # Written and flushed at once: a receipt's line reaches the file before its transaction commits.
+      def write(file, text)
+        file.puts(text)
+        file.flush
+        file.fsync
+      end
+
+      def convert_all(file, report)
         changed = []
         candidate_ids.each do |id|
-          outcome, text, receipt_changed = Receipt.transaction(requires_new: true) { convert(id) }
-          report.count(outcome, id, text)
+          receipt_changed = false
+          Receipt.transaction(requires_new: true) do
+            outcome, text, receipt_changed = convert(id)
+            record_outcome(file, report, outcome, id, text)
+          end
           changed << id if receipt_changed
         rescue Refused => error
-          report.count(:refused, id, "refused, #{error.message}")
+          record_outcome(file, report, :refused, id, "refused, #{error.message}")
         rescue StandardError => error
-          report.count(:failed, id, "failed, #{describe(error)}")
+          record_outcome(file, report, :failed, id, "failed, #{describe(error)}")
         end
         changed
+      end
+
+      def record_outcome(file, report, outcome, id, text)
+        write(file, "receipt #{id}: #{text}")
+        report.count(outcome, id)
       end
 
       # Receipts with such a line in their items or in a ground-truth record, in id order.
@@ -140,6 +192,28 @@ module Receipts
         (in_items + in_records).uniq.sort
       end
 
+      # Receipts with a name that has the key of one of NAMES but is not exactly it, by receipt id: where each is.
+      def near_misses
+        keys = NAMES.keys.map { |name| ItemName.key(name) }
+        found = Hash.new { |hash, id| hash[id] = [] }
+        ReceiptItem.where(name_key: keys).where.not(name: NAMES.keys).order(:receipt_id, :position)
+          .pluck(:receipt_id, :name).each { |id, name| found[id] << "an item of the receipt is named #{name.inspect}" }
+        ReceiptGroundTruth.order(:receipt_id, :source).select(:receipt_id, :source, :document).each do |record|
+          Array(record.document.is_a?(Hash) ? record.document["items"] : nil).each do |row|
+            name = row["name"] if row.is_a?(Hash)
+            next unless name.is_a?(String) && !NAMES.key?(name) && keys.include?(ItemName.key(name))
+
+            found[record.receipt_id] << "an item of its #{record.source} record is named #{name.inspect}"
+          end
+        end
+        found.sort.to_h
+      end
+
+      def write_near_misses(file, misses)
+        write(file, "Near misses (a name like an adjustment line, not exactly one; never converted): #{misses.size}")
+        misses.each { |id, places| write(file, "receipt #{id}: #{places.join('; ')}") }
+      end
+
       # One receipt under its locks. Returns [outcome, report text, whether the receipt row changed].
       def convert(id)
         receipt = Receipt.lock.find(id)
@@ -151,8 +225,7 @@ module Receipts
           slip: receipt.card_slip?)
         document = record&.current_document
         record_line = (examine("the ground truth", document["items"].map { |row| document_row(row) },
-          adjusted: document["adjustment_amount"] != ReceiptGroundTruth::Document::NO_ADJUSTMENT,
-          slip: document["kind"] == "card_slip") if record)
+          adjusted: adjusted?(document), slip: document["kind"] == "card_slip") if record)
         notes = []
         notes << "the tax-service record has such a line too (never changed)" if tax_line?(tax_record)
 
@@ -171,16 +244,30 @@ module Receipts
           moved << "ground truth #{describe_line(record_line)}"
         end
         notes.unshift("the receipt copy was skipped (#{skip})") if skip
+        notes.unshift("nothing to convert in the record") if skip && !record_line
         notes << "the two copies differ" if receipt_line && record_line && !same_line?(receipt_line, record_line)
 
         text = [ moved.any? ? "moved #{moved.join('; ')}" : "nothing moved", *notes ].join("; ")
-        [ skip ? :receipt_skipped : :converted, text, receipt_line.present? && !skip ]
+        outcome = if !skip then :converted
+        elsif record_line then :record_only
+        else :receipt_skipped
+        end
+        [ outcome, text, receipt_line.present? && !skip ]
       end
 
-      # The line of one copy (a Line, nil when it has none), or Refused with the rule it breaks.
+      # Whether the ground-truth copy already has an adjustment: its amount read as a decimal (an unreadable one
+      # counts as one, so the receipt is refused rather than guessed at).
+      def adjusted?(document)
+        amount = decimal(document["adjustment_amount"])
+        amount.nil? || !amount.zero?
+      end
+
+      # The line of one copy (a Line, nil when it has none), or Refused with the rule it breaks. A card slip is
+      # refused first, whatever its line says: a slip has no items, so a line on one is not for this task to judge.
       def examine(copy, rows, adjusted:, slip:)
         indexes = rows.each_index.select { |index| NAMES.key?(rows[index][:name]) }
         return nil if indexes.empty?
+        raise Refused, "#{copy} is a card slip, which has no adjustment" if slip
         raise Refused, "#{copy} has more than one adjustment line" if indexes.size > 1
 
         index = indexes.first
@@ -192,7 +279,6 @@ module Receipts
         raise Refused, "#{copy} already has an adjustment" if adjusted
         raise Refused, "#{copy} would have no item left" if rows.size == 1
         return Line.new(kind: nil, amount:, index:) if amount.zero?
-        raise Refused, "#{copy} is a card slip, which has no adjustment" if slip
         if kind == "rounding" && amount.abs > Receipt::ROUNDING_LIMIT
           raise Refused, "the rounding in #{copy} is beyond ±0.10"
         end
@@ -246,10 +332,8 @@ module Receipts
       def convert_record(record, document, line)
         items = document["items"].dup
         items.delete_at(line.index)
-        converted = document.merge(
-          "adjustment_amount" => line.kind ? ReceiptGroundTruth::Document.decimal_string(line.amount, 2) : ReceiptGroundTruth::Document::NO_ADJUSTMENT,
-          "adjustment_kind" => line.kind, "items" => items
-        )
+        amount = line.kind ? ReceiptGroundTruth::Document.decimal_string(line.amount, 2) : ReceiptGroundTruth::Document::NO_ADJUSTMENT
+        converted = document.merge("adjustment_amount" => amount, "adjustment_kind" => line.kind, "items" => items)
         record.assign_attributes(document: converted, schema_version: ReceiptGroundTruth::Document::CURRENT_VERSION)
         unless record.valid?
           raise Refused, "the converted ground truth would not be valid (#{record.errors.full_messages.to_sentence})"
