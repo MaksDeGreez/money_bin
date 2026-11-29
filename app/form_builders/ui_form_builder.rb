@@ -12,7 +12,7 @@
 class UiFormBuilder < ActionView::Helpers::FormBuilder
   TEXT_FIELDS = %i[
     text_field email_field password_field number_field date_field time_field
-    datetime_field month_field week_field url_field telephone_field phone_field
+    datetime_field datetime_local_field month_field week_field url_field telephone_field phone_field
     search_field color_field
   ].freeze
 

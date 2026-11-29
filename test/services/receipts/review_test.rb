@@ -135,6 +135,65 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
     assert_equal "next tuesday", result.form_receipt.read_attribute_before_type_cast("issued_at")
   end
 
+  test "a date before 2014-01-01 00:00 Kyiv time or later than now is refused for every intent, with the typed value kept" do
+    records = @receipt.ground_truths.map(&:attributes)
+    travel_to Time.zone.local(2026, 11, 20, 12, 0, 0) do
+      {
+        "2013-12-31T23:59:59" => "must be on or after 2014-01-01 (Kyiv time)",
+        "2026-11-20T12:00:01" => "cannot be later than now"
+      }.each do |text, message|
+        Receipts::Review::INTENTS.each do |intent|
+          params = form(issued_at: text, account_id: accounts(:card_uah).id.to_s, without_categories: "1")
+          result = review(params, intent:)
+
+          assert_not result.call, "#{intent} #{text}"
+          assert_equal [ message ], result.form_receipt.errors[:issued_at], "#{intent} #{text}"
+          assert_equal Time.zone.parse(text), result.form_receipt.issued_at, "the typed value stays on the form"
+          assert_nil result.transaction
+          assert_nil result.ground_truth
+        end
+      end
+      @receipt.reload
+      assert_equal Time.zone.local(2026, 10, 8, 12, 5), @receipt.issued_at
+      assert @receipt.extracted?
+      assert_equal 0, @receipt.lock_version
+      assert_equal records, @receipt.ground_truths.map(&:attributes)
+    end
+  end
+
+  test "a date at either bound is accepted" do
+    travel_to Time.zone.local(2026, 11, 20, 12, 0, 0) do
+      assert review(form(issued_at: "2014-01-01T00:00")).call
+      assert_equal Time.zone.local(2014, 1, 1), @receipt.reload.issued_at
+      assert_equal "2013-12-31 22:00:00 UTC", @receipt.issued_at.utc.to_s, "Kyiv midnight, not UTC"
+
+      assert review(form(issued_at: "2026-11-20T12:00:00", account_id: accounts(:card_uah).id.to_s), intent: "accept").call
+      assert_equal Time.current, @receipt.reload.issued_at
+      assert @receipt.reviewed?
+    end
+  end
+
+  test "the date bounds are the form's rule, not the model's: OCR may store such a date, a person corrects it" do
+    @receipt.update_columns(issued_at: Time.zone.local(2011, 5, 1))
+    assert @receipt.reload.valid?
+
+    result = review(form(@receipt))
+    assert_not result.call
+    assert_equal [ "must be on or after 2014-01-01 (Kyiv time)" ], result.form_receipt.errors[:issued_at]
+
+    assert review(form(@receipt, merchant_name: "Corner Shop 3", issued_at: "")).call, "a blank date is no error"
+    assert_nil @receipt.reload.issued_at
+  end
+
+  test "the item checks are warnings: a receipt whose lines do not add up still saves and books" do
+    params = form(account_id: accounts(:card_uah).id.to_s, items: rows_with(item_form(@water, quantity: "3")))
+    assert Receipt::ReviewWarnings.new(Receipt.new(kind: "fiscal"), [ ReceiptItem.new(quantity: "3", unit_price: "30.00", amount: "60.00", discount: "0") ]).any?
+
+    assert review(params, intent: "accept").call
+    assert @receipt.reload.reviewed?
+    assert_equal BigDecimal("3"), @water.reload.quantity
+  end
+
   test "a category chosen or changed by a person marks the item accepted_by_user; an untouched one keeps its flag" do
     params = form(items: rows_with(item_form(@sandwich, category_id: categories(:takeaway).id.to_s)))
 
