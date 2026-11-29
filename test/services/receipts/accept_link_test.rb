@@ -187,6 +187,23 @@ class Receipts::AcceptLinkTest < ActiveSupport::TestCase
     assert_equal BigDecimal("147.50"), error.items_total
   end
 
+  test "a receipt with an adjustment links when the items with the adjustment are the amount" do
+    @receipt.items.find_by(position: 1).update!(amount: "62.50")
+    @receipt.update!(adjustment_amount: "-2.50", adjustment_kind: "discount")
+
+    accept
+    assert_equal [ [ "groceries/groceries", BigDecimal("-59.04") ], [ nil, BigDecimal("-93.46") ] ], line_summary(@bank)
+    assert_equal BigDecimal("-152.50"), @bank.reload.amount
+  end
+
+  test "an adjustment that makes the booked total differ from the amount is refused" do
+    @receipt.update!(adjustment_amount: "-0.05", adjustment_kind: "rounding")
+
+    error = assert_refused(Receipts::Accept::TotalMismatch) { accept }
+    assert_equal BigDecimal("152.45"), error.items_total
+    assert_match(/\Athe items with the adjustment sum to 152.45 /, error.message)
+  end
+
   test "an account given with a link must be the transaction's" do
     assert_refused(Receipts::Accept::AccountMismatch) { accept(account: accounts(:cash_uah)) }
   end
