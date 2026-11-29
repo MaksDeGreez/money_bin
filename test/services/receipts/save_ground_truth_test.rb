@@ -1,5 +1,6 @@
 require "test_helper"
 require_relative "../../support/ml_service_stubs"
+require "tmpdir"
 
 # "Save as ground truth" from the review form: Receipts::Review with intent "ground_truth", which saves the form
 # and then writes the manual record through Receipts::SaveGroundTruth (docs/domain.md, "Manual ground truth").
@@ -397,6 +398,33 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
     assert_not replace(params).review_cleared?
     assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+  end
+
+  test "after the conversion moved a rounding line into the adjustment, saving again keeps the mark" do
+    @receipt.update!(total: "152.47")
+    @receipt.items.create!(position: 4, name: "Округлення", amount: BigDecimal("-0.03"), discount: 0, category: categories(:groceries))
+    # The page sends an empty field for a quantity or unit price the line does not have.
+    as_page = ->(**changes) { categorised_form(**changes).tap { |params| rows(params).each_value { |row| row[:quantity] ||= ""; row[:unit_price] ||= "" } } }
+    label_reviewed(as_page.call)
+    prefilled = record.categories_prefilled_by
+    dir = Dir.mktmpdir("adjustment-conversion")
+    Receipts::ConvertAdjustmentLines.call(dir, output: StringIO.new)
+
+    converted = record.reload
+    assert_equal [ 3, "-0.03", "rounding" ], [ converted.schema_version, *converted.document.values_at("adjustment_amount", "adjustment_kind") ]
+    assert_equal [ BigDecimal("-0.03"), "rounding" ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+
+    saved, review = label(as_page.call)
+    assert saved
+    assert_equal :unchanged, review.ground_truth.status, "the receipt and its record say the same after the conversion"
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+
+    question = replace(as_page.call(merchant_name: "Corner Shop Ltd"))
+    assert_not question.review_cleared?, "no real item's category changed"
+    assert_equal [ REVIEWED_AT, prefilled ], record.reload.values_at(:categories_reviewed_at, :categories_prefilled_by)
+    assert_equal [ "-0.03", "rounding" ], record.document.values_at("adjustment_amount", "adjustment_kind")
+  ensure
+    FileUtils.remove_entry(dir) if dir
   end
 
   test "another category on an item clears the mark, and the question says so" do

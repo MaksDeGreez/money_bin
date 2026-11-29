@@ -77,6 +77,20 @@ class Receipts::ConvertAdjustmentLinesTest < ActiveSupport::TestCase
     assert_equal other, receipt_ground_truths(:market_dps).reload.attributes, "no other record is touched"
   end
 
+  test "a record whose categories were reviewed keeps its mark, its saved time and what pre-filled it" do
+    add_line
+    record = add_record
+    record.update_columns(categories_reviewed_at: Time.utc(2026, 11, 20, 7, 30))
+    before = record.reload.attributes.slice("categories_reviewed_at", "updated_at", "categories_prefilled_by", "categories_known")
+
+    assert_equal 1, convert[:converted]
+    record.reload
+    assert_equal 3, record.schema_version
+    assert_equal before, record.attributes.slice("categories_reviewed_at", "updated_at", "categories_prefilled_by", "categories_known")
+    assert record.valid?, -> { record.errors.full_messages.to_sentence }
+    assert record.categories_reviewed?
+  end
+
   test "a discount is converted, and a zero line is removed without an adjustment" do
     add_line(name: DISCOUNT, amount: "-5.00")
     add_record(extra: [ item_row(DISCOUNT, "-5.00") ])

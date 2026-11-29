@@ -20,7 +20,7 @@ class Receipts::MarkCategoriesReviewedTest < ActiveSupport::TestCase
   teardown { FileUtils.remove_entry(@root) if File.directory?(@root) }
 
   def manual_record(receipt, **attributes)
-    document = ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal", "total" => "10.00",
+    document = ReceiptGroundTruth::Document.blank(2).merge("kind" => "fiscal", "total" => "10.00",
       "items" => [ { "name" => "Invented tea", "quantity" => "1.000", "unit_price" => "10.00", "amount" => "10.00",
                      "discount" => "0.00", "category_slug" => "groceries/groceries" } ])
     ReceiptGroundTruth.create!(receipt:, source: :manual, schema_version: 2, items_known: true, categories_known: true,
