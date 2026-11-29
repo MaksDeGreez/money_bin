@@ -1,5 +1,5 @@
 require "test_helper"
-require Rails.root.join("db/migrate/20261129120000_add_receipt_adjustment").to_s
+require Rails.root.join("db/migrate/20261129130000_add_receipt_adjustment").to_s
 
 # The rollback of the receipt adjustment refuses while anything depends on it. Each run is inside a savepoint
 # that is rolled back (PostgreSQL rolls DDL back too), so the test database keeps its schema.
