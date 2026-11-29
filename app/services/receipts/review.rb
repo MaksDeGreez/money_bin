@@ -28,6 +28,9 @@ module Receipts
   #   somewhere else", and nothing is written.
   # - Money and quantities go through MoneyInput (a comma is a decimal separator) and reach the models as
   #   text, so more places than the column keeps is an error and nothing is rounded.
+  # - The date may not be before 2014-01-01 or after today (Kyiv time): an error on the field, for every
+  #   intent. Not a model validation, so what OCR stores is not refused. The checks of the items
+  #   (Receipt::ReviewWarnings) are warnings on the page and never stop a save.
   # - The corrections overwrite the receipt's columns and items. `ocr_raw`, `ocr_model_*`, the QR ground truth
   #   (`qr_*`, `qr_payload`), `ingest_id`, `batch`, the photos and `status` are not form fields and are never
   #   written here (an accept moves the status through Receipts::Accept).
@@ -72,6 +75,8 @@ module Receipts
     NUMERIC_ITEM_FIELDS = (MONEY_ITEM_FIELDS + %i[quantity]).freeze
     INTENTS = %w[save accept ground_truth].freeze
     ISSUED_AT_FORMAT = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?\z/
+    # The earliest date a person may save (from its 00:00 in Kyiv time); nothing after today either.
+    EARLIEST_ISSUED_ON = Date.new(2014, 1, 1)
     CONFLICT = "This receipt changed somewhere else after this page was opened (OCR read it again, or it was saved " \
       "in another tab). Nothing was saved. Your values are still on this page: open the current version, check it, " \
       "and enter your changes there.".freeze
@@ -337,15 +342,24 @@ module Receipts
         attributes[:adjustment_kind] = nil if number&.zero?
       end
 
+      # A date the form refuses for every intent (not a model rule: what OCR stores is not checked): before
+      # EARLIEST_ISSUED_ON (00:00 Kyiv time) or a day after today in Kyiv time (a time later today is taken: a
+      # register's clock may run a few minutes ahead). The parsed time stays on the form, as typed.
       def issued_at(text)
         text = text.to_s.strip
         return nil if text.empty?
 
         time = Time.zone.parse(text) if text.match?(ISSUED_AT_FORMAT)
-        time || begin
+        if time.nil?
           @money_errors << [ nil, :issued_at, "must be a date and time" ]
-          text
+          return text
         end
+        if time < EARLIEST_ISSUED_ON.in_time_zone
+          @money_errors << [ nil, :issued_at, "must be on or after #{EARLIEST_ISSUED_ON.iso8601} (Kyiv time)" ]
+        elsif time.to_date > Time.zone.today
+          @money_errors << [ nil, :issued_at, "cannot be a date in the future" ]
+        end
+        time
       rescue ArgumentError
         @money_errors << [ nil, :issued_at, "must be a date and time" ]
         text

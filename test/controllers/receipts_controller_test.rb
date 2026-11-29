@@ -619,6 +619,61 @@ class ReceiptsControllerTest < ActionDispatch::IntegrationTest
     assert_equal BigDecimal("152.50"), receipt.reload.total
   end
 
+  test "a receipt whose lines add up shows no line warnings" do
+    get receipt_path(receipts(:corner_receipt))
+
+    assert_response :success
+    assert_select "##{dom_id(receipts(:corner_receipt), :items)}"
+    assert_select ".line-row-warning", count: 0
+    assert_select "[role=status]", text: /Check these lines/, count: 0
+  end
+
+  test "the line warnings from the saved values: one callout above the items and a note under each affected row" do
+    receipt = receipts(:corner_receipt)
+    water = receipt_items(:corner_water)
+    water.update_columns(quantity: 3)
+
+    get receipt_path(receipt)
+
+    assert_response :success
+    assert_select "##{dom_id(receipt, :items)} .callout-signal [role=status]", text: /Check these lines/ do
+      assert_select "li", count: 1
+      assert_select "li", text: /Row 1 \(Sparkling water 1\.5 l\): Quantity × unit price − discount is 90\.00, not the amount 60\.00\./
+    end
+    assert_select "##{dom_id(water)} .line-row-warning[data-review-warning=line_sum]", text: /is 90\.00, not the amount 60\.00/
+    assert_select ".line-row-warning", count: 1
+  end
+
+  test "after a refused save the warnings follow the typed values, and after a save the saved ones" do
+    receipt = receipts(:corner_receipt)
+    params = review_params(receipt, total: "1,2.0")
+    params[:items_attributes]["3"] = { name: "Округлення", quantity: "", unit_price: "", discount: "0", amount: "0.04", _destroy: "0" }
+
+    patch receipt_path(receipt), params: { intent: "save", receipt: params }
+
+    assert_response :unprocessable_content
+    assert_select "[role=status]", text: /Row 4 \(Округлення\): “Округлення” is not an item\./
+    assert_select ".line-row-warning[data-review-warning=adjustment_line]", count: 1
+    assert_select "[role=alert]", text: /Nothing was saved/
+
+    params[:total] = "152.54"
+    patch receipt_path(receipt), params: { intent: "save", receipt: params }
+    assert_redirected_to receipt_path(receipt)
+    follow_redirect!
+    assert_select ".line-row-warning[data-review-warning=adjustment_line]", text: /goes in the adjustment below the items/
+  end
+
+  test "a date out of bounds is refused next to the field" do
+    receipt = receipts(:corner_receipt)
+
+    patch receipt_path(receipt), params: { intent: "save", receipt: review_params(receipt, issued_at: "2013-06-01T10:00") }
+
+    assert_response :unprocessable_content
+    assert_select "input[name='receipt[issued_at]'][value=?][aria-invalid=true]", "2013-06-01T10:00:00"
+    assert_select ".field-error", text: /must be on or after 2014-01-01 \(Kyiv time\)/
+    assert_equal Time.zone.local(2026, 10, 8, 12, 5), receipt.reload.issued_at
+  end
+
   test "a save from a stale page is a conflict that keeps the typed values and links to the current version" do
     receipt = receipts(:corner_receipt)
     stale = review_params(receipt, merchant_name: "Typed in an old tab")

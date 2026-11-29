@@ -2,7 +2,8 @@
 / category, remove. `index` is the row's key in items_attributes ("NEW_ROW" in the template, which
 / line_items_controller.js replaces with a fresh key). A stored item carries its id; removing it sets
 / _destroy and hides the row, so the save removes it. The suggestion (if any) sits under the category, unless
-/ suggestions are switched off (item_suggestions_shown?).
+/ suggestions are switched off (item_suggestions_shown?). `warnings` are the row's Receipt::ReviewWarnings, each a
+/ note under the row.
 - suggestion = (item.suggested_category if item_suggestions_shown?)
 = f.fields_for :items, item, child_index: index, include_id: false do |row|
   .line-row.line-row-receipt id=(item.id ? dom_id(item) : nil) hidden=item.marked_for_destruction? data-line-items-target="row" data-suggestion-id=suggestion&.id data-suggestion-confidence=(item.confidence if suggestion)
@@ -30,3 +31,5 @@
         = ui_icon "x"
     - if item.errors.any?
       p.line-row-errors = item.errors.full_messages.to_sentence
+    - local_assigns.fetch(:warnings, []).each do |warning|
+      p.line-row-warning data-review-warning=warning.rule = warning.message

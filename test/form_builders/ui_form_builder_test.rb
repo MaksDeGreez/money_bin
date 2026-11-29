@@ -25,6 +25,7 @@ class UiFormBuilderTest < ActionView::TestCase
     assert_match(/class="form-control"/, builder.text_field(:name))
     assert_match(/class="form-control h-12"/, builder.email_field(:name, class: "h-12"))
     assert_match(/class="form-control" type="password"/, builder.password_field(:name))
+    assert_match(/class="form-control" type="datetime-local"/, builder.datetime_local_field(:name))
   end
 
   test "a file field gets form-control and its file modifier" do

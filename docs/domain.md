@@ -1069,8 +1069,33 @@ answer, which the OCR evaluation reads), `ocr_model_*`, the QR ground truth (`qr
   The footer shows "Adjustment" next to "Items", and "Difference" is the total minus the items and the
   adjustment, on the server and as the person types (`money_totals_controller.js`, in BigInt hundredths; its
   status sentence says "with the adjustment" when there is one). The manual-entry form has no adjustment;
+- the date may not be before 2014-01-01 or after today, in Kyiv time (a time later today is taken: a
+  register's clock may run a few minutes ahead): an error next to the
+  field, for every intent ("Save", "Save as ground truth", "Accept"), with the typed value kept. It is the
+  form's rule, not a model validation, so a date OCR stored is never refused; a person corrects it before the
+  receipt saves;
 - validation errors appear next to the field or on the row that caused them, and the typed values stay on
   the form. Nothing is saved while any of them stands.
+
+**The line checks.** Above the items the form warns, in one callout, about lines that look wrong, and each
+such row carries the same note under it (`Receipt::ReviewWarnings`, next to `Receipt::DuplicateCheck`). They
+are warnings, never a block: no intent is refused for them. They are computed on the server from the values
+the form shows (the saved ones on a fresh page, the typed ones after a refused save), in BigDecimal, and are
+not recomputed as the person types; a blank or unreadable value gives no warning for the check that needs it
+(a blank discount is 0, as the save stores it). Rows marked for removal and a card slip are not checked.
+
+- A line with a quantity and a unit price where |quantity × unit price − discount − amount| > 0.01.
+- A line whose discount is more than 0.10 and within 0.10 of the other lines' discounts together (that sum
+  being more than 0.10 too), or within 0.10 of the Difference when the Difference (the total minus the items
+  and the adjustment, as typed) is beyond ±0.10: a printed discount summary, or a discount for the whole receipt, typed as one
+  item's discount. Within 0.10 and not exactly, because a summary differs from the per-line discounts by a few
+  kopecks. Two lines with equal discounts warn too: a warning can be wrong, and saving still works.
+- An item named exactly "Округлення" or "Знижка" (`Receipt::ADJUSTMENT_LINE_NAMES`): a discount printed for
+  one item goes in that item's Discount; a discount for the whole receipt or a kopeck rounding goes in the
+  adjustment below the items.
+
+After "Save" or "Save as ground truth" the page shows the warnings for the values just saved; after "Accept"
+the person is on the transaction page, so whatever was warned about is booked as it stood.
 
 **What an acceptance does.** "Accept" saves and then runs `Receipts::Accept` as chosen under "Book as", in
 one database transaction: a refusal (no account, `CurrencyMismatch`, `NothingToBook`, `TotalMismatch`, a
