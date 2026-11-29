@@ -395,7 +395,12 @@ def score_run(
         outcomes=outcomes,
         counts={key: int(counts.get(key, 0)) for key in known},
         segments=segments,
-        cost_usd=cost_summary(run.records),
+        # The cost covers the same receipts as everything else: never a listed receipt's.
+        cost_usd=cost_summary(
+            record
+            for record in run.records
+            if not getattr(receipts.get(record["receipt_id"]), "excluded", False)
+        ),
     )
 
 
