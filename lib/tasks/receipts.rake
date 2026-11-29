@@ -36,3 +36,15 @@ namespace :receipts do
     abort error.message
   end
 end
+
+# Marks the categories of the manual ground-truth records as reviewed, except the receipts FILE lists
+# (docs/domain.md, "Categories reviewed"). The work is done by Receipts::MarkCategoriesReviewed.
+namespace :receipts do
+  desc "Mark manual ground-truth categories as reviewed, except the ingest ids listed in FILE (DRY_RUN=1 rolls back)"
+  task :mark_categories_reviewed, [ :file ] => :environment do |_task, args|
+    file = args[:file].presence || File.expand_path("~/Documents/money_bin_data/eval/categories_not_reviewed.txt")
+    Receipts::MarkCategoriesReviewed.call(file, dry_run: ENV["DRY_RUN"] == "1")
+  rescue Receipts::MarkCategoriesReviewed::Error => error
+    abort error.message
+  end
+end
