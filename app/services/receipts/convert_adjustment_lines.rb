@@ -35,7 +35,7 @@ module Receipts
   # run changes nothing: what was converted has no line left, and the receipts it skipped, refused or only
   # reported are found and reported again, unchanged.
   class ConvertAdjustmentLines
-    NAMES = { "Округлення" => "rounding", "Знижка" => "discount" }.freeze
+    NAMES = Receipt::ADJUSTMENT_LINE_NAMES
     OUTCOMES = {
       converted: "converted",
       record_only: "ground truth converted, the receipt copy skipped (booked, not extracted, or OCR queued)",

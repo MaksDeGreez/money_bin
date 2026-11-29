@@ -85,6 +85,11 @@ class Receipt < ApplicationRecord
   REVIEWABLE_STATUSES = %w[extracted reviewed].freeze
   # The largest rounding of a total a register makes, either way: coins below 10 kopecks are out of use.
   ROUNDING_LIMIT = BigDecimal("0.10")
+  # The item names under which a rounding ("Округлення") or a discount ("Знижка") of the whole receipt was typed
+  # before the adjustment existed, with the kind each becomes: the conversion moves them
+  # (Receipts::ConvertAdjustmentLines), and the categories-reviewed rule leaves them aside
+  # (ReceiptGroundTruth::CategoriesReview). The one list for both.
+  ADJUSTMENT_LINE_NAMES = { "Округлення" => "rounding", "Знижка" => "discount" }.freeze
 
   enum :status, { uploaded: "uploaded", processing: "processing", extracted: "extracted", reviewed: "reviewed", failed: "failed" },
     validate: true
