@@ -15,7 +15,8 @@ module PrivateFolder
 
   # `path` as an absolute path with filesystem semantics: every component that exists is resolved through its
   # links (Pathname#realpath), `..` goes up from the real folder, and the components that do not exist yet are
-  # appended as they are. A leading `~` is the home folder. Raises Unresolvable for a dangling link.
+  # appended as they are. A leading `~` is the home folder. Raises Unresolvable for a dangling link, and for a
+  # file in the place of a folder (the filesystem refuses `<file>/../x`; walking up from the file would not).
   def resolve(path)
     text = path.to_s
     text = text.sub(/\A~(?=\/|\z)/, Dir.home)
@@ -23,6 +24,7 @@ module PrivateFolder
     current = Pathname("/")
     text.split("/").each do |part|
       next if part.empty? || part == "."
+      raise Unresolvable, "a file is on the path where a folder must be" if current.exist? && !current.directory?
 
       if part == ".."
         current = current.parent

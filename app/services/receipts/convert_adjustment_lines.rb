@@ -28,9 +28,11 @@ module Receipts
   #   letters) is never converted: such receipts are listed apart as near misses, for a person to look at.
   #
   # The report (`adjustment-conversion-<UTC time>-<random>[-dry-run].txt` in REPORT_DIR, outside every git
-  # repository, mode 0600) is created under that final name before any receipt is touched, and each receipt's
-  # line is written and flushed to it before that receipt's transaction commits; nothing removes it, so a run that
-  # stops partway leaves the record of what it did (and says it did not finish). The console gets counts and
+  # repository, mode 0600) is created under that final name before any receipt is touched. Each receipt's line is
+  # written and flushed to it before that receipt's transaction commits, and a second line, "done", once the
+  # transaction has returned: a line without its "done" is a receipt that was not changed, or whose outcome is
+  # not known. Nothing removes the file, so a run that stops partway leaves the record of what it did (and says
+  # it did not finish). The console gets counts and
   # receipt ids only. Active Record's SQL log is silenced while it runs (the documents hold item names). A second
   # run changes nothing: what was converted has no line left, and the receipts it skipped, refused or only
   # reported are found and reported again, unchanged.
@@ -42,9 +44,14 @@ module Receipts
       receipt_skipped: "receipt copy skipped, nothing to convert in the record",
       refused: "refused (both copies left as they are)",
       tax_record_only: "only a tax-service record has the line (never changed)",
+      gone: "no longer had such a line when its turn came (changed meanwhile; nothing done)",
       failed: "failed"
     }.freeze
-    LISTED = %i[record_only receipt_skipped refused tax_record_only failed].freeze
+    LISTED = %i[record_only receipt_skipped refused tax_record_only gone failed].freeze
+    # The last line of a report whose run stopped partway.
+    UNFINISHED = "The run did not finish: a receipt above whose line is followed by its \"done\" line was done " \
+      "(and committed unless it was a dry run); one without it was not changed, or its outcome is not known: " \
+      "look at it; the others were not touched.".freeze
 
     class Error < StandardError; end
     # The receipt cannot be converted; both copies stay as they are.
@@ -111,8 +118,7 @@ module Receipts
       ensure
         unless finished
           begin
-            write(file, "The run did not finish: the receipts above were done (and committed unless it was a dry run); " \
-              "the others were not touched.")
+            write(file, UNFINISHED)
           rescue StandardError
             # The file cannot take more; what was written stays.
           end
@@ -152,7 +158,8 @@ module Receipts
         raise Error, "The report file cannot be created in the report folder; nothing was converted."
       end
 
-      # Written and flushed at once: a receipt's line reaches the file before its transaction commits.
+      # Written and flushed at once: a receipt's line reaches the file before its transaction commits, and its
+      # "done" line only after the transaction has returned.
       def write(file, text)
         file.puts(text)
         file.flush
@@ -162,16 +169,22 @@ module Receipts
       def convert_all(file, report)
         changed = []
         candidate_ids.each do |id|
-          receipt_changed = false
-          Receipt.transaction(requires_new: true) do
-            outcome, text, receipt_changed = convert(id)
-            record_outcome(file, report, outcome, id, text)
+          outcome = receipt_changed = nil
+          begin
+            Receipt.transaction(requires_new: true) do
+              outcome, text, receipt_changed = convert(id)
+              write(file, "receipt #{id}: #{text}")
+            end
+          rescue Refused => error
+            record_outcome(file, report, :refused, id, "refused, #{error.message}")
+            next
+          rescue StandardError => error
+            record_outcome(file, report, :failed, id, "failed, #{describe(error)}")
+            next
           end
+          # Counted, and said to be done, only once the transaction has returned.
+          record_outcome(file, report, outcome, id, "done")
           changed << id if receipt_changed
-        rescue Refused => error
-          record_outcome(file, report, :refused, id, "refused, #{error.message}")
-        rescue StandardError => error
-          record_outcome(file, report, :failed, id, "failed, #{describe(error)}")
         end
         changed
       end
@@ -230,7 +243,11 @@ module Receipts
         notes << "the tax-service record has such a line too (never changed)" if tax_line?(tax_record)
 
         if receipt_line.nil? && record_line.nil?
-          return [ :tax_record_only, "only the tax-service record has an adjustment line; nothing changed", false ]
+          if tax_line?(tax_record)
+            return [ :tax_record_only, "only the tax-service record has an adjustment line; nothing changed", false ]
+          end
+          # Found by the scan, changed before its turn came (a save removed the line).
+          return [ :gone, "no adjustment line any more; nothing changed", false ]
         end
 
         moved = []

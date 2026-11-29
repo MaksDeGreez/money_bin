@@ -33,10 +33,13 @@ class AddReceiptAdjustmentMigrationTest < ActiveSupport::TestCase
     roll_back do
       assert_not ActiveRecord::Base.connection.column_exists?(:receipts, :adjustment_amount)
       assert_not ActiveRecord::Base.connection.column_exists?(:receipts, :adjustment_kind)
-      locks = ActiveRecord::Base.connection.select_values(<<~SQL)
-        SELECT mode FROM pg_locks WHERE pid = pg_backend_pid() AND relation = 'receipt_ground_truths'::regclass
+      locks = ActiveRecord::Base.connection.select_rows(<<~SQL).group_by(&:first).transform_values { |rows| rows.map(&:last) }
+        SELECT relation::regclass::text, mode FROM pg_locks
+        WHERE pid = pg_backend_pid() AND relation IN ('receipts'::regclass, 'receipt_ground_truths'::regclass)
       SQL
-      assert_includes locks, "ShareRowExclusiveLock", "writes to the ground truth wait until the rollback ends"
+      assert_includes locks.fetch("receipts"), "AccessExclusiveLock", "a save of a receipt waits until the rollback ends"
+      assert_includes locks.fetch("receipt_ground_truths"), "ShareRowExclusiveLock",
+        "writes to the ground truth wait until the rollback ends"
     end
     assert ActiveRecord::Base.connection.column_exists?(:receipts, :adjustment_amount), "the savepoint brought them back"
   end

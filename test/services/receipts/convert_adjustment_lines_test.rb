@@ -340,10 +340,50 @@ class Receipts::ConvertAdjustmentLinesTest < ActiveSupport::TestCase
     text = File.read(report_files.sole)
     assert_includes text, "receipt #{first.id}: moved receipt copy rounding"
     assert_not_includes text, "receipt #{second.id}:"
-    assert_equal "The run did not finish: the receipts above were done (and committed unless it was a dry run); " \
-      "the others were not touched.", text.lines.last.chomp
+    assert_includes text, "receipt #{first.id}: done"
+    assert_equal Receipts::ConvertAdjustmentLines::UNFINISHED, text.lines.last.chomp
     assert_not_equal 0, first.reload.adjustment_amount, "the first receipt was committed"
     assert_equal BigDecimal("0"), second.reload.adjustment_amount
+  end
+
+  test "a run stopped between a receipt's line and its commit leaves the line without its done, and the receipt as it was" do
+    add_line
+    converter = Receipts::ConvertAdjustmentLines.new(File.join(@root, "reports"), output: StringIO.new, now: NOW)
+    write = converter.method(:write)
+    stopping = ->(file, text) do
+      write.call(file, text)
+      raise Interrupt if text.include?(": moved ")
+    end
+
+    with_singleton_method(converter, :write, stopping) do
+      assert_raises(Interrupt) { converter.call }
+    end
+
+    text = File.read(report_files.sole)
+    assert_includes text, "receipt #{@receipt.id}: moved receipt copy rounding"
+    assert_not_includes text, "receipt #{@receipt.id}: done", "it is not said to be done"
+    assert_equal Receipts::ConvertAdjustmentLines::UNFINISHED, text.lines.last.chomp
+    assert_equal BigDecimal("0"), @receipt.reload.adjustment_amount, "its transaction was rolled back"
+    assert_equal 4, @receipt.items.count
+  end
+
+  test "a receipt is counted and said to be done only after its transaction returned" do
+    add_line
+    report = convert
+    assert_equal 1, report[:converted]
+    lines = report_text.lines.map(&:chomp)
+    moved = lines.index { |line| line.start_with?("receipt #{@receipt.id}: moved ") }
+    assert_equal "receipt #{@receipt.id}: done", lines[moved + 1]
+  end
+
+  test "a receipt whose line a save removed before its turn is reported as gone, not as a tax-service record" do
+    converter = Receipts::ConvertAdjustmentLines.new(File.join(@root, "reports"), output: StringIO.new, now: NOW)
+    receipt_id = @receipt.id
+
+    report = with_singleton_method(converter, :candidate_ids, -> { [ receipt_id ] }) { converter.call }
+    assert_equal [ 1, 0 ], [ report[:gone], report[:tax_record_only] ]
+    assert_includes File.read(report.path), "receipt #{receipt_id}: no adjustment line any more; nothing changed"
+    assert_equal 3, @receipt.items.count
   end
 
   test "an error on one receipt is reported as failed, the others are done, and the task exits with status 1" do
@@ -395,6 +435,9 @@ class Receipts::ConvertAdjustmentLinesTest < ActiveSupport::TestCase
     assert_match(/cannot be used/, error.message)
     File.symlink(File.join(@root, "nowhere"), File.join(@root, "dangling"))
     assert_raises(Receipts::ConvertAdjustmentLines::Error) { convert(dir: File.join(@root, "dangling", "reports")) }
+    # A file in the place of a folder, then up again: the filesystem refuses the path, and so does the task.
+    assert_raises(Receipts::ConvertAdjustmentLines::Error) { convert(dir: File.join(@root, "a-file", "..", "reports")) }
+    assert_not File.exist?(File.join(@root, "reports"))
     assert_equal 4, @receipt.items.count
     assert_equal BigDecimal("0"), @receipt.reload.adjustment_amount
   end

@@ -51,6 +51,8 @@ class GroundTruthExport
     count = write(dir.join(FILE_NAME).to_s)
     @output.puts "Ground-truth export: #{count} records written to #{FILE_NAME}"
     count
+  rescue PrivateFolder::Unresolvable
+    raise Error, "The output folder cannot be used (a link on its path points nowhere, or a file is where a folder must be)."
   end
 
   private

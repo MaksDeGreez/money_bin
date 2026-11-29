@@ -162,6 +162,20 @@ class GroundTruthExportTest < ActiveSupport::TestCase
     FileUtils.remove_entry(outside) if outside
   end
 
+  test "a file in the place of a folder, or a link to nowhere, is refused as the filesystem would refuse it" do
+    outside = Dir.mktmpdir("export-path-test")
+    File.write(File.join(outside, "a-file"), "")
+    File.symlink(File.join(outside, "nowhere"), File.join(outside, "dangling"))
+
+    assert_raises(PrivateFolder::Unresolvable) { PrivateFolder.resolve(File.join(outside, "a-file", "..", "out")) }
+    error = assert_raises(GroundTruthExport::Error) { export(File.join(outside, "a-file", "..", "out")) }
+    assert_match(/cannot be used/, error.message)
+    assert_raises(GroundTruthExport::Error) { export(File.join(outside, "dangling", "out")) }
+    assert_not File.exist?(File.join(outside, "out"))
+  ensure
+    FileUtils.remove_entry(outside) if outside
+  end
+
   test "the rake task needs a folder" do
     Rails.application.load_tasks if Rake::Task.tasks.none? { |task| task.name == "receipts:export_ground_truth" }
     task = Rake::Task["receipts:export_ground_truth"]

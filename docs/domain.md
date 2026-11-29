@@ -1745,8 +1745,11 @@ in its items or in a ground-truth record:
   time>-<random>[-dry-run].txt`, mode 0600, is created under that final name, exclusively, before any receipt is
   touched; a folder that cannot be created or a file that cannot be stops the task with nothing converted. Each
   receipt's line (its id, what moved with its amount and kind, or the reason) is written and flushed before that
-  receipt's transaction commits, and nothing deletes the file: a run that stops partway leaves the record of what
-  it did, ending with a line that says the run did not finish. The console prints counts and receipt ids only,
+  receipt's transaction commits, and a second line, "done", once the transaction has returned (a receipt is
+  counted only then): a line without its "done" is a receipt that was not changed, or whose outcome is not known.
+  Nothing deletes the file: a run that stops partway leaves the record of what it did, ending with a line that
+  says the run did not finish. A receipt the scan found whose line a save removed before its turn is reported as
+  such and left alone. The console prints counts and receipt ids only,
   and the SQL log is silenced while it runs (the documents hold item names). A second run changes nothing: what
   was converted has no line left, and the receipts that were skipped, refused, only reported or near misses are
   found and reported again, unchanged.
