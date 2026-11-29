@@ -171,9 +171,18 @@ another category on an item; items compared by name and category as multisets, s
 item): corrections of the header, amounts or removed items do not touch what the person confirmed, and the
 lines named "Округлення" and "Знижка" (rounding, discount) are left aside, so moving them off the item list
 does not clear it. The replacement question says when the mark will be cleared, and its token covers the
-stored mark.
+stored mark. A replacement that keeps the mark keeps the stored `categories_prefilled_by` too, even when the
+item that carried the suggestion is gone: the kept categories were chosen with it on the form. Swapping the
+categories of two lines with the same name keeps the mark: an accepted limit, since telling such lines apart
+by amount would let an amount correction clear it.
 
-Rejected: clearing `categories_prefilled_by` for reviewed records (loses a fact, see above); a boolean
+The task has no cutoff time: it marks whatever is unlisted when it runs, as the owner decided, so a record
+saved after the review has to be listed if it was not reviewed. Its report names the records it marks that
+were saved after the list was last modified, so such a record is seen before it counts.
+
+Rejected: clearing `categories_prefilled_by` for reviewed records (loses a fact, see above); a cutoff at
+the list's modification time (a record re-saved without a category change is still reviewed, and the owner
+prefers to list exceptions); a boolean
 instead of a time (says less, costs the same); marking from the review form (the review happened outside the
 app, over many receipts at once, and a list of exceptions is shorter than a list of the reviewed); clearing
 the mark on every replacement (a header correction would throw away a review it does not touch).

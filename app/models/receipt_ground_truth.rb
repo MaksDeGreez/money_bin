@@ -27,8 +27,8 @@
 #   the record is not test ground truth for that categoriser (`categories_independent_of?`).
 # - `categories_reviewed_at`: when a person went over the categories of a manual record again after saving it
 #   and confirmed them as their own choice (`receipts:mark_categories_reviewed`, ReceiptGroundTruth::
-#   CategoriesReview). Such a record is test ground truth for every categoriser, the one that suggested
-#   included; `categories_prefilled_by` stays as it was, so what was on the form is still known. Only a manual
+#   CategoriesReview). `categories_independent_of?` is then true for every categoriser, the one that
+#   suggested included; `categories_prefilled_by` stays as it was, so what was on the form is still known. Only a manual
 #   record with categories can carry it, and a replacement that changes a category clears it.
 # - `source_sha256` and `source_format`: for an imported record, the SHA-256 of the file and the name of the
 #   format variant that read it. Never the file's path or content.

@@ -18,7 +18,8 @@ require "json"
 # The pre-fill rule, for the evaluation: a record whose `prefilled_by` is a model's name is not test ground
 # truth for that model (any version or prompt of it), and one whose `categories_prefilled_by` names a
 # categoriser is not test ground truth for that categoriser's categories (`source:unknown`: for any
-# categoriser), unless `categories_reviewed_at` says a person reviewed the categories since. Imported records
+# categoriser). `categories_reviewed_at` says a person reviewed the categories since: the app's own rule
+# (ReceiptGroundTruth#categories_independent_of?) then ties the record to no categoriser. Imported records
 # have none of these. `qr_check` is the cross-check with the receipt's QR values made at export time
 # (GroundTruthImport::CrossCheck: `agrees`, `disagrees`, `unverifiable` or `no_qr`), so a record that a later
 # QR value contradicts is marked, and the evaluation can leave it out. The documents hold shop names and items, so the folder must be outside every git repository

@@ -19,7 +19,7 @@ There is one owner of all data, so ledger tables have no `user_id`.
 | `transaction_suggestion_runs` | One refresh of the stored transaction suggestions | `status`, `model_version`, `total_count`, `scored_count`, `skipped_count`, `error`, `started_at`, `finished_at` |
 | `bulk_acceptances`, `bulk_acceptance_items` | "Accept suggestions at or above N %" for a list filter, and one transaction of it as previewed | `filter`, `threshold_percent`, `status`, the counts; per item `transaction_id`, `lock_version`, `line_ids`, `category_id`, `probability`, `model_version`, `outcome` (`accepted`, `stale`, `changed`, `failed`) |
 | `receipts` | A photographed shop receipt, its OCR result and its QR ground truth | `transaction_id` (nullable), `status`, `kind`, `incomplete`, `images` (1 to 3 photos), `ocr_raw`, `ocr_model_name`, `ocr_model_version`, `ocr_prompt_version`, `filled_from`, `categoriser_model_name`, `categorised_at`, `categoriser_error`, `fiscal_number`, `receipt_number`, `issued_at`, `total`, `currency`, `merchant_name`, `card_last4`, `qr_payload`, `qr_issued_at`, `qr_total`, `qr_fiscal_number`, `qr_receipt_number`, `batch`, `ingest_id`, `sha256`, `ocr_requested_at`, `category_id`, `suggested_category_id`, `suggested_category_confidence`, `lock_version` |
-| `receipt_ground_truths` | What a receipt really says, according to one source (a saved tax-service file, a person) | `receipt_id`, `source`, `document` (the OCR receipt shape), `schema_version`, `items_known`, `categories_known`, `prefilled_by`, `prefilled_model_version`, `prefilled_prompt_version`, `categories_prefilled_by`, `source_sha256`, `source_format`, `checked_at`, `check_outcome`, `check_note` |
+| `receipt_ground_truths` | What a receipt really says, according to one source (a saved tax-service file, a person) | `receipt_id`, `source`, `document` (the OCR receipt shape), `schema_version`, `items_known`, `categories_known`, `prefilled_by`, `prefilled_model_version`, `prefilled_prompt_version`, `categories_prefilled_by`, `categories_reviewed_at`, `source_sha256`, `source_format`, `checked_at`, `check_outcome`, `check_note` |
 | `receipt_bookings` | How a receipt was booked: onto a ledger transaction the person chose, or as a new one (for an undo) | `receipt_id`, `transaction_id` (both unique), `mode` (`linked`, `created`), `previous`, `lines_digest`, `booked_lock_version`, `transaction_import_digest`, `assigned_payee_id`, `payee_created` |
 | `receipt_items` | One line printed on a receipt | `receipt_id`, `position`, `name`, `quantity`, `unit_price`, `amount`, `discount`, `category_id`, `suggested_category_id`, `confidence`, `suggested_by`, `name_key`, `accepted_by_user` |
 
@@ -181,6 +181,7 @@ listed, the model gives a readable error and the database is the safety net for 
 | A ground-truth record without item lines from its source has an empty item list | Model + DB (`receipt_ground_truths_unknown_items_empty`) |
 | An imported (`dps_xml`) record has its file digest and format variant and no `prefilled_by`; a `manual` one has neither digest nor variant | Model + DB (`receipt_ground_truths_imported_fields`, `receipt_ground_truths_manual_fields`) |
 | A check has both its time and its outcome (`matches` / `differs`); a note only with a check | Model + DB (`receipt_ground_truths_check_consistent`, `receipt_ground_truths_check_outcome_allowed`) |
+| Only a `manual` record with categories can be marked as categories reviewed | Model + DB (`receipt_ground_truths_categories_reviewed_manual`) |
 | Nothing that books a receipt or runs OCR writes a ground-truth record, and the import writes nothing else; a checked record is never replaced by the import | Model only (`GroundTruthImport::Runner` writes `receipt_ground_truths` only) |
 | A receipt's `sha256` and photos change only through the receipt load, and only while the receipt is pristine (no OCR result, items, transaction or ground truth) | Model only (`ReceiptLoad::Writer`, under a row lock) |
 
@@ -1469,32 +1470,49 @@ was on the form. `categories_reviewed_at` records that review, a separate timest
 
 - **Only on a manual record with categories** (`categories_known`): a validation and the database
   constraint `receipt_ground_truths_categories_reviewed_manual`.
-- **`categories_prefilled_by` is never changed** by the mark, its task or a replacement: what was on the form
-  stays known (the review was not blind; the stored category was visible), and the evaluation can still
-  report reviewed and not-reviewed records apart. `categories_independent_of?` is true for a reviewed
-  record, for every categoriser; `independent_of?` (OCR) is not affected.
+- **`categories_prefilled_by` is never changed** by the mark or its task: what was on the form stays known
+  (the review was not blind; the stored category was visible), and reviewed and not-reviewed records can
+  still be reported apart. A replacement that keeps the mark keeps it too, even when the item that carried
+  the suggestion was removed and the new snapshot would have none: the kept categories were chosen with
+  that categoriser's suggestions on the form. In the app's own rule, `categories_independent_of?` is true
+  for a reviewed record, for every categoriser; `independent_of?` (OCR) is not affected. The export carries
+  the mark, so the evaluation can apply the same rule.
 - **Set by a task, never by the form.** `bin/rails "receipts:mark_categories_reviewed[FILE]"`
   (`Receipts::MarkCategoriesReviewed`; FILE defaults to
   `~/Documents/money_bin_data/eval/categories_not_reviewed.txt`; `DRY_RUN=1` does everything and rolls
   back) takes the list of the receipts whose categories were *not* reviewed: ingest ids, one per line, `#`
-  comments, blank lines ignored. The file must exist (an empty file means every record was reviewed). The
-  whole file is checked first: a malformed line, or an id without a `manual` record, stops the task with
-  nothing written. Then, in one database transaction with every manual record locked:
+  comments, blank lines ignored, read as UTF-8 (a byte-order mark and Windows line endings are fine). The
+  file must exist (an empty file means every record was reviewed). The whole file is checked first: a
+  malformed line (the first ten are named by number), a NUL byte anywhere (stripping it could turn a broken
+  file into an empty list, which marks everything), or an id without a `manual` record stops the task with
+  nothing written. Then, in one database transaction of its own (a savepoint inside a caller's
+  transaction, so a dry run always rolls back) with every manual record locked:
   - a record without categories, or whose receipt has no ingest id (the file cannot list it), is not
     eligible and is left as it is, listed or not;
   - a listed record is left without the mark (a mark it had is cleared now, and its ingest id printed);
   - a record that already has the mark is skipped: its time stays;
   - every other record gets the run's time (one time for the whole run).
   Only the flag column is written (`update_all`), so `updated_at`, which the export gives as `saved_at`,
-  stays. It prints counts (marked, skipped, left without the mark with how many were cleared now, not
-  eligible) and ingest ids, never content.
+  stays. It prints the number of manual records and of listed ids; for the listed records, how many are left
+  without the mark (and how many of them are cleared now, or would be in a dry run, with their ingest ids)
+  and how many are not eligible; for the others, how many are marked, skipped and not eligible; and never
+  content.
+- **No cutoff.** A run marks whatever is unlisted at that moment, as the owner decided: a record labelled or
+  saved again after the review, whose categories were not reviewed, has to be listed. To make that visible,
+  the report says how many of the records it marks were last saved (`updated_at`) after the file was last
+  modified, with their ingest ids ("Saved after the list was last changed: N (...)"); it marks them all the
+  same. Run it with `DRY_RUN=1` first.
 - **Replacing keeps it unless a category changed on a real item** (`ReceiptGroundTruth::CategoriesReview`):
   a new item with a category, or another category on an item. Items are compared by name and
   `category_slug` as multisets, so a renamed item counts as a new item and a second line of the same item as
   another one. A card slip's own category that differs, or categories no longer known, clear it too.
   Removed items, header corrections and amounts never clear it, and neither do the adjustment lines, named
-  exactly "Округлення" (rounding) or "Знижка" (discount): they are not items a categoriser is scored on, and
-  moving them off the item list changes no category. The replacement summary ends with "A category changed,
+  exactly "Округлення" (rounding) or "Знижка" (discount), added or removed: they are not purchases with a
+  category of their own, and moving them off the item list changes no category. A category moved to
+  another group gets a new slug, so the next re-save of a reviewed record that uses it clears the mark.
+  An accepted limit: lines with the same name are told apart by nothing else, so swapping the categories of
+  two such lines keeps the mark. Pairing them by amount as well would let an amount correction clear the
+  mark, which the owner's rule forbids, and two same-named lines with different categories are rare. The replacement summary ends with "A category changed,
   so the categories-reviewed mark is cleared." when it will be; the confirmation token covers the stored
   mark, so a mark set between the question and the confirmation asks again.
 - The receipt page shows "Categories reviewed <time>" under the manual record, and the export carries
