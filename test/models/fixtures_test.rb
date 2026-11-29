@@ -21,9 +21,9 @@ class FixturesTest < ActiveSupport::TestCase
     end
   end
 
-  test "every accepted fixture receipt matches its transaction" do
+  test "every accepted fixture receipt matches its transaction: the items with the adjustment are its amount" do
     Receipt.reviewed.where.not(transaction_id: nil).find_each do |receipt|
-      assert_equal receipt.ledger_transaction.amount.abs, receipt.items_total, receipt.id
+      assert_equal receipt.ledger_transaction.amount.abs, receipt.booking_total, receipt.id
     end
   end
 
