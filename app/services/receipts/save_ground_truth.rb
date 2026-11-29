@@ -16,7 +16,9 @@ module Receipts
   # - A record that exists is replaced only once the person saw what changes: the first call returns
   #   `:confirm` with the differences and a token; a call with that token replaces it. The token is a digest
   #   of the stored record and of the new snapshot, so a record that changed in between, or a form changed
-  #   again after the question, asks again. Saving what the record already says writes nothing (`:unchanged`).
+  #   again after the question, asks again. Saving what the record already says writes nothing (`:unchanged`),
+  #   also when the record is stored in an older schema version: read as the current version it says the same,
+  #   and only a change of content rewrites it.
   # - Replacing clears a person's check of the old version: it was about other content.
   # - Replacing keeps the "categories reviewed" mark (`categories_reviewed_at`) unless a category changed on a
   #   real item (ReceiptGroundTruth::CategoriesReview); the question says when it will be cleared
@@ -64,7 +66,7 @@ module Receipts
       end
       review_cleared = record.categories_reviewed? && attributes[:categories_reviewed_at].nil?
       meta_changes = META_FIELDS.keys.reject { |key| record.public_send(key) == attributes[key.to_sym] }
-      changed = diff.any? || meta_changes.any? || record.schema_version != attributes[:schema_version]
+      changed = diff.any? || meta_changes.any?
       return Result.new(status: :unchanged, record:, diff:, meta_changes:, token: nil, review_cleared: false) unless changed
 
       token = self.class.token(record, attributes)

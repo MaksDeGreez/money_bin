@@ -11,9 +11,10 @@ require "json"
 # `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version`, `stored_schema_version`
 # and `document` (money and quantities stay decimal strings, categories are `category_slug`s).
 #
-# One shape: every document is written as the current schema version (2, with categories), whatever version
-# the record is stored in (`stored_schema_version`); a version 1 record has no categories, so its
-# `category_slug`s are null and `categories_known` false.
+# One shape: every document is written as the current schema version (3, with categories and the receipt's
+# adjustment), whatever version the record is stored in (`stored_schema_version`); a version 1 record has no
+# categories, so its `category_slug`s are null and `categories_known` false, and a version 1 or 2 record has no
+# adjustment ("0.00" and null: its receipt's discount or rounding, if any, is an item line there).
 #
 # The pre-fill rule, for the evaluation: a record whose `prefilled_by` is a model's name is not test ground
 # truth for that model (any version or prompt of it), and one whose `categories_prefilled_by` names a
@@ -27,8 +28,6 @@ require "json"
 # owner only, and the file is written with mode 0600 through a temporary file. Only the count is printed.
 class GroundTruthExport
   FILE_NAME = "ground_truth.jsonl"
-  FILE_MODE = 0o600
-  DIR_MODE = 0o700
 
   class Error < StandardError; end
 
@@ -43,31 +42,30 @@ class GroundTruthExport
 
   def call
     raise Error, "Usage: an output folder is needed" if @out_dir.blank?
-    raise Error, "The output folder is inside a git repository; choose one outside it." if PrivateFolder.inside_git_repository?(@out_dir)
 
-    FileUtils.mkdir_p(@out_dir, mode: DIR_MODE)
-    count = write(File.join(@out_dir, FILE_NAME))
+    # Resolved once: the folder checked is the folder written to.
+    dir = PrivateFolder.resolve(@out_dir)
+    raise Error, "The output folder is inside a git repository; choose one outside it." if PrivateFolder.inside_git_repository?(dir)
+
+    PrivateFolder.create(dir)
+    count = write(dir.join(FILE_NAME).to_s)
     @output.puts "Ground-truth export: #{count} records written to #{FILE_NAME}"
     count
+  rescue PrivateFolder::Unresolvable
+    raise Error, "The output folder cannot be used (a link on its path points nowhere, or a file is where a folder must be)."
   end
 
   private
-    # Through a new temporary file (a random name, created exclusively, never through a link), renamed over
-    # the old file at the end.
+    # Through PrivateFolder.write_file: a new temporary file renamed over the old file at the end.
     def write(path)
-      temporary = "#{path}.#{SecureRandom.hex(6)}.tmp"
-      count = 0
-      File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW, FILE_MODE) do |file|
-        file.chmod(FILE_MODE)
+      PrivateFolder.write_file(path) do |file|
+        count = 0
         records.each do |record|
           file.puts JSON.generate(line(record))
           count += 1
         end
+        count
       end
-      File.rename(temporary, path)
-      count
-    ensure
-      FileUtils.rm_f(temporary) if temporary && File.exist?(temporary)
     end
 
     def records

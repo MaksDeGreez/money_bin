@@ -336,7 +336,7 @@ class ReceiptTest < ActiveSupport::TestCase
 
   test "a receipt with ground truth is not pristine: the receipt load keeps it" do
     receipt = receipts(:new_receipt)
-    receipt.ground_truths.create!(source: :manual, schema_version: 2, items_known: false,
+    receipt.ground_truths.create!(source: :manual, schema_version: ReceiptGroundTruth::SCHEMA_VERSION, items_known: false,
       prefilled_by: ReceiptGroundTruth::PREFILLED_BY_HAND,
       document: ReceiptGroundTruth::Document.blank)
     assert_not receipt.pristine?
@@ -428,13 +428,75 @@ class ReceiptTest < ActiveSupport::TestCase
     assert_not receipts(:corner_receipt).reviewable?
   end
 
-  test "what accepting books: the items' sum, or a slip's total" do
+  test "what accepting books: the items' sum with the adjustment, or a slip's total" do
     receipt = receipts(:corner_receipt)
     assert_equal BigDecimal("152.50"), receipt.booking_total
+    receipt.assign_attributes(adjustment_amount: BigDecimal("-2.50"), adjustment_kind: "discount")
+    assert_equal BigDecimal("150.00"), receipt.booking_total
+    receipt.assign_attributes(adjustment_amount: 0, adjustment_kind: nil)
 
     receipt.kind = :card_slip
     receipt.total = BigDecimal("99.90")
     assert_equal BigDecimal("99.90"), receipt.booking_total
+  end
+
+  test "the adjustment: none by default, the items plus it are the booked total, the difference follows" do
+    receipt = receipts(:corner_receipt)
+    assert_equal [ BigDecimal("0"), nil ], [ receipt.adjustment_amount, receipt.adjustment_kind ]
+    assert receipt.items_match_total?
+
+    receipt.assign_attributes(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+    assert receipt.valid?
+    assert_equal BigDecimal("152.50"), receipt.items_total, "the items' sum stays the items' sum"
+    assert_equal BigDecimal("152.47"), receipt.booking_total
+    assert_equal BigDecimal("0"), receipt.total_difference
+    assert receipt.items_match_total?
+
+    receipt.total = BigDecimal("152.50")
+    assert_equal BigDecimal("0.03"), receipt.total_difference
+    assert_not receipt.items_match_total?
+  end
+
+  test "the adjustment keeps to its kind: a rounding within 0.10, a discount negative, a kind exactly when not zero" do
+    receipt = receipts(:corner_receipt)
+    errors = ->(amount, kind) do
+      receipt.assign_attributes(adjustment_amount: amount, adjustment_kind: kind)
+      receipt.valid?
+      receipt.errors[:adjustment_amount] + receipt.errors[:adjustment_kind]
+    end
+
+    assert_empty errors.("-0.10", "rounding")
+    assert_empty errors.("0.10", "rounding")
+    assert_empty errors.("-125.00", "discount")
+    assert_empty errors.("0", nil)
+    assert_equal [ "must be within ±0.10 for a rounding" ], errors.("0.11", "rounding")
+    assert_equal [ "must be negative for a discount (it takes money off the receipt)" ], errors.("5.00", "discount")
+    assert_equal [ "must be chosen for an adjustment (a discount or a rounding)" ], errors.("-0.05", nil)
+    assert_equal [ "must be empty when there is no adjustment" ], errors.("0.00", "rounding")
+    assert_includes errors.("-0.05", "coupon"), "is not included in the list"
+    assert_equal [ "must have at most 2 decimal places (it is never rounded)" ], errors.("-0.055", "rounding")
+    assert_includes errors.(10**13 * -1, "discount"), "must be greater than -#{Transaction::AMOUNT_LIMIT}"
+    assert_includes errors.(nil, nil), "can't be blank"
+
+    receipt.kind = :card_slip
+    assert_equal [ "must be 0 on a card slip: a slip has no items to adjust" ], errors.("-0.05", "rounding")
+  end
+
+  test "the database checks the adjustment" do
+    receipt = receipts(:corner_receipt)
+    write = ->(attributes) { Receipt.where(id: receipt.id).update_all(attributes) }
+
+    assert_violates("receipts_adjustment_kind_allowed") { write.(adjustment_amount: -1, adjustment_kind: "coupon") }
+    assert_violates("receipts_adjustment_kind_with_amount") { write.(adjustment_amount: -1, adjustment_kind: nil) }
+    assert_violates("receipts_adjustment_kind_with_amount") { write.(adjustment_amount: 0, adjustment_kind: "rounding") }
+    assert_violates("receipts_adjustment_rounding_range") { write.(adjustment_amount: BigDecimal("-0.11"), adjustment_kind: "rounding") }
+    assert_violates("receipts_adjustment_discount_negative") { write.(adjustment_amount: 1, adjustment_kind: "discount") }
+    assert_violates("receipts_adjustment_not_on_slip") do
+      write.(kind: "card_slip", adjustment_amount: BigDecimal("-0.05"), adjustment_kind: "rounding")
+    end
+    assert_violates("not-null") { write.(adjustment_amount: nil) }
+    write.(adjustment_amount: BigDecimal("0.10"), adjustment_kind: "rounding")
+    assert_equal BigDecimal("0.10"), receipt.reload.adjustment_amount
   end
 
   test "a receipt on a destroyed transfer leg goes back to review, also through the other leg" do

@@ -668,6 +668,33 @@ that needs "this is a fiscal receipt" takes it from the QR columns themselves. A
 read stays nil (the others are still stored), and a receipt whose photos carry two different QR codes
 (`qr_conflict`) gets no QR value at all, `qr_payload` included: it is not known which code is its own.
 
+### Receipt adjustment
+
+Some receipts print, below the items, an amount for the receipt as a whole: a discount on everything (a loyalty
+card, a coupon) or the register's rounding of the total to a coin (Ukrainian registers round the amount paid in
+cash to 10 kopecks). It belongs to no item, so it is not an item line: it is the receipt's adjustment, and
+**total = the items' sum + the adjustment** (`docs/decisions/0020-receipt-adjustment.md`).
+
+- `adjustment_amount`: one signed amount, `decimal(15, 2)`, 0 when there is none (never null, so every sum can
+  add it). At most two decimal places, never rounded (`DecimalPlacesValidator`), within ±`Transaction::AMOUNT_LIMIT`.
+- `adjustment_kind`: `discount` or `rounding`, null exactly when the amount is 0. A discount is negative (a
+  positive one is an error, never negated for the person); a rounding is within ±0.10 (`Receipt::ROUNDING_LIMIT`)
+  either way.
+- A card slip has none: it has no items to adjust, and its total is its one line.
+- The model validates these rules and the database checks them again (`receipts_adjustment_*` constraints).
+
+`Receipt#items_total` stays the sum of the items; `Receipt#adjustment` is the amount as a BigDecimal (0 when
+none); `Receipt#booking_total` is the items' sum plus the adjustment (a slip's total for a slip);
+`Receipt#total_difference` is the printed total minus the items and the adjustment, and `items_match_total?`
+follows it. So everything that compares the items with the total (the footer, the read-only page, the
+duplicate check, the link candidates, acceptance) compares the items with the adjustment.
+
+A person enters the adjustment in the review form (see "Review"). A new OCR answer resets it to none
+(`Receipts::ApplyOcr`): it belonged to the items the answer replaces, and the OCR contract has no adjustment of
+its own (the model still reads a rounding or a discount line as an item; a person moves it at review). Receipts
+labelled before the adjustment existed carry it as an item line; "Converting adjustment lines" (under "Receipt
+ground truth") moves those.
+
 ### Acceptance
 
 When a receipt is accepted, the transaction's lines are the item amounts summed per category.
@@ -683,7 +710,14 @@ entry books with:
 - a card slip (`kind` `card_slip`) has no items: it is booked as one line, its `total` in the receipt's
   own `category` (no category gives a line with none). A slip that still has items is refused
   (`NotAcceptable`: remove them or make it a fiscal receipt), and so is one without a total. "The booked
-  total" below is the items' sum, or a slip's total (`Receipt#booking_total`);
+  total" below is the items' sum plus the adjustment, or a slip's total (`Receipt#booking_total`);
+- the receipt's adjustment (see "Receipt adjustment") is spread over the lines by `CategoryLines.build(entries,
+  sign:, adjustment:)`, after the per-category sums and before the sign: each line with a positive sum gets a
+  share in proportion to its sum, in whole kopecks rounded toward zero (integer arithmetic on hundredths), and
+  the kopecks left go to the largest of those lines (the first on a tie). A line with a sum of zero or less gets
+  no share; a line the spread brings to exactly zero is dropped. So the lines sum exactly to the booked total.
+  It is refused (`AdjustmentNotSpreadable`) when the adjustment is not zero and no line has a positive sum, or
+  when the spread would take a line below zero. Manual entry has no adjustment;
 - a receipt that already has a transaction, or one booked onto a chosen transaction: the booked total must be
   the absolute value of its amount, or the service raises `TotalMismatch` (it carries both figures; nothing
   is added to make them fit, the person corrects the items). The lines are replaced, not added, carry the
@@ -700,11 +734,12 @@ entry books with:
   payee is filled. A blank merchant name sets no payee. The payee is written in the service's database
   transaction, so a failed acceptance leaves no new payee, and accepting again finds the same one;
 - the transaction becomes `needs_review` when a line has no category, or when the receipt's printed
-  `total` is known and the items do not sum to it (OCR may have skipped an unreadable line; never for a
-  slip, whose line is its total). `Receipts::Accept.review_reasons` says why in words, for the
-  transaction page. The items are
+  `total` is known and the items with the adjustment do not sum to it (OCR may have skipped an unreadable
+  line; never for a slip, whose line is its total). `Receipts::Accept.review_reasons` says why in words, for
+  the transaction page. The items are
   still booked: the person may have changed them on purpose. `receipt.total_difference` (the total minus
-  the items' sum, nil when the total is unknown) and `receipt.items_match_total?` let a screen show the gap.
+  the items' sum and the adjustment, nil when the total is unknown) and `receipt.items_match_total?` let a
+  screen show the gap.
   Otherwise the transaction becomes `confirmed`;
 - the earlier status of a linked transaction does not matter: a `draft` (or a `confirmed` one) also ends
   `needs_review` or `confirmed`, because accepting the receipt is the review. So accepting a receipt books
@@ -720,7 +755,8 @@ entry books with:
 Every refusal raises a subclass of `Receipts::Accept::Error`: `NotAcceptable` (status, no items, a slip
 with items or without a total, or linked to a transfer leg), `AccountRequired`, `AccountMismatch`,
 `CurrencyMismatch`, `NothingToBook` (the booked total is zero or less, so there is no expense),
-`TotalMismatch`, and for a chosen transaction `LinkGone`, `TransactionChanged`, `NotLinkable` and
+`TotalMismatch` (its message says "the items with the adjustment sum to" when there is one),
+`AdjustmentNotSpreadable`, and for a chosen transaction `LinkGone`, `TransactionChanged`, `NotLinkable` and
 `AlreadyLinked`.
 
 ### Booking onto a transaction
@@ -1009,8 +1045,8 @@ A person corrects a receipt in the review form on its page and books it from the
 `receipts/_review`; `Receipts::Review` (`app/services/receipts/review.rb`) stores it.
 
 **What a save does.** "Save" overwrites the receipt's columns (kind, merchant, `issued_at` in Kyiv time,
-total, currency, fiscal and receipt numbers, card digits, incomplete, a slip's category) and its items with
-what the person typed; the receipt stays `extracted`. It never writes `ocr_raw` (the model's original
+total, currency, fiscal and receipt numbers, card digits, incomplete, a slip's category, the adjustment and its
+kind) and its items with what the person typed; the receipt stays `extracted`. It never writes `ocr_raw` (the model's original
 answer, which the OCR evaluation reads), `ocr_model_*`, the QR ground truth (`qr_*`, `qr_payload`),
 `ingest_id`, `batch`, the photos or `status`: they are not form fields. In detail:
 
@@ -1026,6 +1062,13 @@ answer, which the OCR evaluation reads), `ocr_model_*`, the QR ground truth (`qr
 - a row added by a person gets a position after every stored item and after every item of the OCR answer,
   so position N still names item N of `ocr_raw`; a removed row's item is deleted and its position stays
   free; a new row left blank is ignored;
+- the adjustment (see "Receipt adjustment") is a signed money field under the items with a kind select (none,
+  Discount, Rounding), hidden for a card slip like the items. A blank amount is 0, and a readable 0 clears the
+  kind; an amount without a kind, a rounding beyond ±0.10 and a discount that is not negative are errors on
+  their fields (the model's rules), with the typed values kept. Saving the receipt as a card slip clears it.
+  The footer shows "Adjustment" next to "Items", and "Difference" is the total minus the items and the
+  adjustment, on the server and as the person types (`money_totals_controller.js`, in BigInt hundredths; its
+  status sentence says "with the adjustment" when there is one). The manual-entry form has no adjustment;
 - validation errors appear next to the field or on the row that caused them, and the typed values stay on
   the form. Nothing is saved while any of them stands.
 
@@ -1046,7 +1089,7 @@ the receipt for it.
 purchase (see "Booking onto a transaction"), each a radio with its account, date and distance ("same day",
 "1 day later"), amount, payee, status, a link to it (a new tab), its current lines (category or "no
 category", amount, whether a line has a comment), the warning that accepting replaces those lines, and a
-danger badge when the items do not sum to its amount. Then the matches booked from another receipt, not
+danger badge when the items (with the adjustment, when there is one) do not sum to its amount. Then the matches booked from another receipt, not
 selectable, and last "A new expense on" with the account select. Nothing is chosen while there is any match.
 The form carries the ids it listed, which of them matched the booking total exactly, and each candidate's
 `lock_version`. On "Accept", `Receipts::Review` computes the list again from the values it has just saved,
@@ -1329,8 +1372,8 @@ and the two fiscal numbers ("QR ground truth"), but not the items. A `receipt_gr
 |---|---|
 | `receipt_id` | the receipt (required) |
 | `source` | `dps_xml`: a receipt file a person saved from the tax service's receipt page, read by the ground-truth import; `manual`: a person's reading of the print, saved from the review form ("Save as ground truth"). One row per receipt and source |
-| `document` | the receipt in the shape of the OCR contract's `receipt` object (`ml/README.md`): `kind`, `merchant`, `fiscal_number`, `receipt_number`, `issued_at`, `total`, `currency`, `card_last4`, `is_return`, `category_slug` and `items` (`name`, `quantity`, `unit_price`, `amount`, `discount`, `category_slug`). Every key is present; any value but an item's name may be null (not known), an item's `amount` and `discount` too, unlike in an OCR answer |
-| `schema_version` | the shape of `document`: 1 (no categories) or 2 (with `category_slug`); see "Schema versions" |
+| `document` | the receipt in the shape of the OCR contract's `receipt` object (`ml/README.md`): `kind`, `merchant`, `fiscal_number`, `receipt_number`, `issued_at`, `total`, `currency`, `card_last4`, `is_return`, `category_slug`, `adjustment_amount`, `adjustment_kind` and `items` (`name`, `quantity`, `unit_price`, `amount`, `discount`, `category_slug`). Every key is present; any value but an item's name may be null (not known), an item's `amount` and `discount` too, unlike in an OCR answer |
+| `schema_version` | the shape of `document`: 1 (no categories), 2 (with `category_slug`) or 3 (with the adjustment); see "Schema versions" |
 | `items_known` | whether the source gave item lines at all |
 | `categories_known` | whether the document gives every category (each item's, and a card slip's own); false means none is given |
 | `prefilled_by`, `prefilled_model_version`, `prefilled_prompt_version` | what filled the review form before a person corrected it (a model's name, `source:hand` or `source:dps_xml`), and the model's version and prompt version; nil for an imported record. See "The pre-fill rule" |
@@ -1383,14 +1426,23 @@ service's contract uses for a category: a renamed category keeps its slug, so a 
 (both a validation and a database constraint, as `items_known` has). Version 1 is the same without the two
 keys, and cannot say categories are known.
 
-Both versions stay readable, and a stored record is never rewritten to a newer one: an imported record may
-have been checked by a person, and its content does not change with the shape. Everything that reads a
-record takes `current_document`, which reads a version 1 document as version 2 with null categories
-(`ReceiptGroundTruth::Document.upgrade`); the validator checks each record against its own version. Every
-writer writes version 2: the import (with null categories) and "Save as ground truth". The import counts a
-version 1 record whose file and format variant are unchanged, and whose document reads the same, as
-unchanged: it neither rewrites it nor, when it was checked, turns it into a conflict. The export writes every
-record as version 2 (one shape) and says in `stored_schema_version` what it was stored as.
+Version 3 adds the receipt's adjustment (see "Receipt adjustment"): `adjustment_amount`, a money string,
+`"0.00"` when there is none (never null), and `adjustment_kind`, `discount` or `rounding`, null exactly when the
+amount is zero; a rounding within ±0.10, a discount negative, none on a card slip (the same rules as the
+receipt's, in `Document.problems`). `Document.blank` gives `"0.00"` and null.
+
+Every version stays readable, and reading never rewrites a stored record to a newer one: an imported record may
+have been checked by a person, and its content does not change with the shape. Everything that reads a record
+takes `current_document`, which upgrades one version at a time (`ReceiptGroundTruth::Document.upgrade`: 1 → 2
+gives null categories, 2 → 3 gives `"0.00"` and null), so a version 1 or 2 record reads as version 3; the
+validator checks each record against its own version. Every writer writes version 3: the import (null
+categories, no adjustment: it does not read a register's rounding field, whose format is unconfirmed) and "Save
+as ground truth". The import counts a version 1 or 2 record whose file and format variant are unchanged, and
+whose document reads the same, as unchanged: it neither rewrites it nor, when it was checked, turns it into a
+conflict. "Save as ground truth" likewise writes nothing when the upgraded document and the record's own fields
+are what it would save, even though the stored version number is older. The export writes every record as
+version 3 (one shape) and says in `stored_schema_version` what it was stored as. The one writer that moves a
+stored record to version 3 without a person saving it is "Converting adjustment lines".
 
 ### Manual ground truth
 
@@ -1403,7 +1455,8 @@ labelled. "Save" and "Accept" never write ground truth.
 - **A snapshot.** The record is built from the receipt as stored after the save
   (`ReceiptGroundTruth::Snapshot`), never from the form's text: the header fields (`issued_at` in Kyiv time
   with its offset, an empty text field as null, `is_return` null since the receipt does not record
-  returns), the items in position order with their categories as slugs, and a slip's category. Money has
+  returns), the items in position order with their categories as slugs, a slip's category, and the
+  receipt's adjustment. Money has
   exactly two places and a quantity three; a stored value with more would raise rather than be rounded. Later
   edits of the receipt, its items, the ledger (accepting, deleting the transaction), a new OCR result or a
   renamed category leave it as it was saved; only saving it again changes it.
@@ -1411,16 +1464,17 @@ labelled. "Save" and "Accept" never write ground truth.
   a date and time unless the receipt is marked incomplete; a fiscal receipt's items (each with a name and an
   amount, as always); every item's category and a slip's own, unless "Save without categories" is ticked
   (then, when a category is missing, the record says categories are not known and carries none). Whether the
-  items sum to the total is shown in the footer, not enforced: a receipt can print a rounding line.
+  items with the adjustment sum to the total is shown in the footer, not enforced (a line may be unreadable).
 - **A booked receipt** (`reviewed`) is saved as ground truth as it is stored: its form must change nothing,
   since changing a booked receipt is "Accept again"; a form with changes is refused with that advice.
 - **Replacing.** When a record exists and the new snapshot differs (a field, an item, what pre-filled it),
   the first attempt rolls everything back, form included, and shows a short summary (how many fields, which,
   and how many items changed, added or removed) with "Replace the ground truth". That button sends a token,
   the digest of the stored record and the new snapshot: a record changed in between, or a form changed again
-  after the question, asks again. Saving what the record already says writes nothing. Replacing clears a
-  person's check of the old content; it keeps the "categories reviewed" mark unless a category changed, and
-  the summary says when the mark will be cleared (see "Categories reviewed").
+  after the question, asks again. Saving what the record already says writes nothing, also when the record is
+  stored in an older schema version and only the version would change. Replacing clears a person's check of
+  the old content; it keeps the "categories reviewed" mark unless a category changed, and the summary says
+  when the mark will be cleared (see "Categories reviewed").
 - After saving, the receipt page opens with "Next receipt to label" focused: the next receipt of the list's
   filter, after this one and wrapping around, without manual ground truth and with its form open
   (`extracted` or `reviewed`, no OCR queued or running); the receipt may have left a "Not labelled by hand"
@@ -1428,7 +1482,8 @@ labelled. "Save" and "Accept" never write ground truth.
   An account chosen on the form stays chosen, as after a Save.
 
 **Fill the form from the tax-service record.** Where a receipt has a `dps_xml` record and its form is open
-(not booked), the form offers to copy the record's header fields and items into the form, as unsaved edits
+(not booked), the form offers to copy the record's header fields (the adjustment and its kind included, so an
+adjustment typed before does not survive the fill) and items into the form, as unsaved edits
 (`receipt_review_controller.js`; the server prepares the values in the form's own formats, so the browser
 converts nothing). A field the record leaves unknown is emptied, so nothing of the model's answer stays;
 every row is replaced and the new rows have no category. The hidden `filled_from` field becomes `dps_xml`,
@@ -1569,7 +1624,9 @@ or version of a family is another model; a name it cannot place leaves the recor
 
 A receipt page with a `dps_xml` record shows it next to the photos: its header and items beside the
 receipt's saved values (items paired by their place in the list; categories and `is_return` left out, the
-file has neither), each difference marked, and "Matches the print" / "Differs from the print" with an
+file has neither, and the receipt's adjustment too: the import never reads a register's rounding, so the record
+always says none, and marking that as a difference would invite a correct record to be called wrong), each
+difference marked, and "Matches the print" / "Differs from the print" with an
 optional note (`Receipts::GroundTruthChecksController`: `POST` and `DELETE /receipts/:id/ground_truth_check`).
 A checked record can be checked again (the new outcome and note replace the old ones) or forgotten. A check
 is about the content the person looked at: the page carries the record's `content_version` (a digest of the
@@ -1637,13 +1694,65 @@ from the tax service (`docs/decisions/0010-receipt-ground-truth.md` says why).
 `OUT_DIR/ground_truth.jsonl` for the offline evaluation (`ml/evaluation/` reads files): `receipt_id`,
 `ingest_id`, `source`, `source_format`, `saved_at`, `prefilled_by`, `prefill_kind` (`model`, `hand`,
 `dps_xml`, null), `prefilled_model_version`, `prefilled_prompt_version`, `categories_prefilled_by`,
-`categories_reviewed_at`, `checked_at`, `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version` (always 2),
-`stored_schema_version` and `document` (as version 2, categories as `category_slug`). With `prefilled_by`
+`categories_reviewed_at`, `checked_at`, `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version` (always 3),
+`stored_schema_version` and `document` (as version 3, categories as `category_slug`, the adjustment as
+`adjustment_amount` and `adjustment_kind`). With `prefilled_by`
 and `categories_prefilled_by` the evaluation applies the pre-fill rule. `qr_check` is the cross-check made again at export time
 (`agrees`, `disagrees`, `unverifiable`, `no_qr`), so a record that QR values loaded or changed later
 contradict is marked and the evaluation can leave it out. The evaluation harness (`make eval`, `docs/decisions/0014-evaluation-harness.md`) reads this file: it leaves out a `dps_xml` record that `disagrees` and any record checked as `differs`, prefers `dps_xml` to `manual`, and leaves a record out of a run whose model pre-filled it (`prefilled_by`, `prefilled_model_version`; names are mapped to a model identity in `ml/evaluation/models.py`, so a local quantised build and the hosted id of the same model are one model, and an unknown name leaves the record out). It refuses a folder inside a git repository, creates it readable by the
 owner only and writes the file with mode 0600 through a new temporary file (exclusive, never through a
-link); it prints the count only.
+link; `PrivateFolder.write_file`); it prints the count only. The folder is resolved once with filesystem
+semantics (`PrivateFolder.resolve`: links followed, `..` taken from the real folder), and the path checked is the
+path written to, so `<link>/../out` cannot reach into a checkout the link points into.
+
+### Converting adjustment lines
+
+Before the receipt adjustment existed, a rounding or a discount of the whole receipt could only be typed as an
+item named "Округлення" (rounding) or "Знижка" (discount), in the receipt's items and in its manual ground truth.
+`bin/rails "receipts:convert_adjustment_lines[REPORT_DIR]"` (`Receipts::ConvertAdjustmentLines`, `DRY_RUN=1`
+does everything and rolls back) moves them into the adjustment, for every receipt with an item named exactly so
+in its items or in a ground-truth record:
+
+- one database transaction per receipt, taking the locks in the review form's order (the receipt row, then its
+  manual record) and reading and checking everything again under them;
+- **the receipt copy:** the line is deleted and the receipt gets the amount and kind through the model, so its
+  `lock_version` moves and an open review form is refused as stale instead of writing the line back;
+- **the ground-truth copy:** the line is removed from the `manual` record's document, the two adjustment keys
+  are set, and the record is stored as version 3 once the new document is valid. Only `document` and
+  `schema_version` are written: what pre-filled it, its categories, its check and `updated_at` stay. This is
+  the one exception to "a manual record changes only by saving it again": the content a person saved is the
+  same, only where the amount sits changes;
+- a line whose amount is exactly zero is removed and sets no adjustment;
+- **the whole receipt is refused** (both copies left as they are, the reason in the report) when either copy
+  breaks a rule about the line, also a copy that would otherwise be skipped: a card slip (checked first, so a
+  slip with a line of zero is refused too), more than one such line, an amount that is null or unreadable, a
+  quantity, a unit price or a non-zero discount on the line, an adjustment already there (the record's amount
+  compared as a decimal), no other item left, a rounding beyond ±0.10, a discount that is not negative; or when
+  the converted copy would not be valid;
+- **only the receipt copy is skipped** when the receipt is booked (`reviewed`), not `extracted`, or has OCR
+  queued, running or held in a batch: a booked receipt changes only through "Accept again", and OCR is about to
+  replace the items anyway. Its ground-truth copy is still converted (outcome "ground truth converted, the
+  receipt copy skipped"); when the record has nothing to convert (it was converted by an earlier run), the
+  outcome is "receipt copy skipped, nothing to convert in the record";
+- **near misses:** a name that is not exactly one of the two but has the same `ItemName.key` (another case, stray
+  punctuation, Latin look-alike letters) is never converted, by design: guessing would move an item that may be
+  one. Such receipts are listed under their own heading in the report (where, and the name) and counted on the
+  console, for a person to correct by hand;
+- a `dps_xml` record with such a line is reported and never changed. Copies whose amounts or kinds differ are
+  each converted by their own values, and the report notes the difference;
+- the report folder must be outside every git repository (checked on the path as the filesystem resolves it,
+  links and `..` included, and written to that same path). The report, `adjustment-conversion-<UTC
+  time>-<random>[-dry-run].txt`, mode 0600, is created under that final name, exclusively, before any receipt is
+  touched; a folder that cannot be created or a file that cannot be stops the task with nothing converted. Each
+  receipt's line (its id, what moved with its amount and kind, or the reason) is written and flushed before that
+  receipt's transaction commits, and a second line, "done", once the transaction has returned (a receipt is
+  counted only then): a line without its "done" is a receipt that was not changed, or whose outcome is not known.
+  Nothing deletes the file: a run that stops partway leaves the record of what it did, ending with a line that
+  says the run did not finish. A receipt the scan found whose line a save removed before its turn is reported as
+  such and left alone. The console prints counts and receipt ids only,
+  and the SQL log is silenced while it runs (the documents hold item names). A second run changes nothing: what
+  was converted has no line left, and the receipts that were skipped, refused, only reported or near misses are
+  found and reported again, unchanged.
 
 ## Reports
 

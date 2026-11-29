@@ -32,7 +32,7 @@ class ReceiptLabellingTest < ActionDispatch::IntegrationTest
   end
 
   def add_dps_record(receipt, **attributes)
-    ReceiptGroundTruth.create!(receipt:, source: :dps_xml, schema_version: 2, items_known: true, source_sha256: "c" * 64,
+    ReceiptGroundTruth.create!(receipt:, source: :dps_xml, schema_version: ReceiptGroundTruth::SCHEMA_VERSION, items_known: true, source_sha256: "c" * 64,
       source_format: "dps_check01.v1", document: ReceiptGroundTruth::Document.blank.merge(
         "kind" => "fiscal", "merchant" => "Corner Shop", "issued_at" => "2026-10-08T12:05:00+03:00", "total" => "152.50",
         "currency" => "UAH",
@@ -138,7 +138,8 @@ class ReceiptLabellingTest < ActionDispatch::IntegrationTest
     fill = JSON.parse(form["data-receipt-review-fill-value"])
     assert_equal({ "receipt_kind" => "fiscal", "receipt_merchant_name" => "Corner Shop", "receipt_issued_at" => "2026-10-08T12:05:00",
                    "receipt_total" => "152.50", "receipt_currency" => "UAH", "receipt_fiscal_number" => "",
-                   "receipt_receipt_number" => "", "receipt_card_last4" => "" }, fill["fields"])
+                   "receipt_receipt_number" => "", "receipt_card_last4" => "", "receipt_adjustment_amount" => "0.00",
+                   "receipt_adjustment_kind" => "" }, fill["fields"])
     assert_equal({ "name" => "Sandwich with ham", "quantity" => "1.000", "unit_price" => "95.00", "discount" => "0.00", "amount" => "95.00" },
       fill["items"].last)
     assert_equal "##{dom_id(corner, :items)}", form["data-receipt-review-line-items-outlet"]
@@ -158,6 +159,18 @@ class ReceiptLabellingTest < ActionDispatch::IntegrationTest
       end
       assert_select "button[name=outcome][value=matches]", text: /Matches the print/
       assert_select "button[name=outcome][value=differs]", text: /Differs from the print/
+    end
+  end
+
+  test "the comparison leaves the receipt's adjustment out: the import never reads a register's rounding" do
+    add_dps_record(corner)
+    corner.update_columns(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+    get receipt_path(corner)
+
+    assert_select "#ground-truth" do
+      assert_select "tr", text: /Adjustment/, count: 0
+      assert_select "tr", text: /Kind of adjustment/, count: 0
+      assert_select "p", text: /\(1 field, /
     end
   end
 

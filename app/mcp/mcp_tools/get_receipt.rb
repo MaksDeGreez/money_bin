@@ -7,8 +7,10 @@ module McpTools
       One shop receipt with every item on it: name, quantity, unit price, discount, the amount paid for the
       item, and its category (the accepted one, or else the categoriser's suggestion with its confidence).
       Item amounts and the total are positive, as printed on the receipt, in the receipt's currency; a
-      negative item is money given back (a bottle deposit). items_total is the sum of the item amounts and
-      may differ from the printed total when OCR missed a line. A card slip (kind card_slip) has no items: it
+      negative item is money given back (a bottle deposit). items_total is the sum of the item amounts;
+      adjustment_amount is what the receipt adds to or takes off them as a whole (adjustment_kind discount, a
+      negative amount, or rounding, within 0.10; "0.00" and null when there is none), so the printed total is
+      items_total + adjustment_amount, unless OCR missed a line. A card slip (kind card_slip) has no items: it
       is booked as one line in its own category, given as category (accepted) or else suggested_category with
       its confidence; these three are null on any other receipt. Get ids from recent_receipts. Photos are not
       available through this server.
@@ -46,6 +48,10 @@ module McpTools
           else
             lines << "#{json[:items_count]} item(s), amounts in #{json[:currency] || 'the receipt currency'}, summing to #{json[:items_total]}:"
             json[:items].each { |item| lines << item_line(item) }
+            if json[:adjustment_kind]
+              lines << "Adjustment of the whole receipt (#{json[:adjustment_kind]}): #{json[:adjustment_amount]}, so the items " \
+                "and the adjustment sum to #{JsonFormat.money(BigDecimal(json[:items_total]) + BigDecimal(json[:adjustment_amount]))}."
+            end
           end
           lines.join("\n")
         end

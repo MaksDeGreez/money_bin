@@ -1,20 +1,24 @@
 class ReceiptGroundTruth
   # The shape of a ground-truth document: the OCR contract's `receipt` object (ml/README.md) without
-  # `sum_matches_total` (it is computed, not read), plus `is_return`, and from schema version 2 the categories.
+  # `sum_matches_total` (it is computed, not read), plus `is_return`, from schema version 2 the categories, and
+  # from version 3 the receipt's adjustment.
   #
-  # Version 2 (what every writer writes now):
+  # Version 3 (what every writer writes now):
   #
   #   {
   #     "kind" => "fiscal", "merchant" => "Example Market", "fiscal_number" => "4000000001",
   #     "receipt_number" => "900001", "issued_at" => "2026-10-03T18:40:00+03:00", "total" => "123.45",
   #     "currency" => "UAH", "card_last4" => nil, "is_return" => false, "category_slug" => nil,
+  #     "adjustment_amount" => "0.00", "adjustment_kind" => nil,
   #     "items" => [ { "name" => "Rye bread", "quantity" => "2.000", "unit_price" => "20.20",
   #                    "amount" => "40.40", "discount" => "0.00", "category_slug" => "groceries/groceries" } ]
   #   }
   #
-  # Version 1 is the same without the two `category_slug` keys. Both stay readable: a stored record is never
-  # rewritten to a newer version (an imported record may have been checked by a person, and its content does
-  # not change with the shape); whatever reads a record takes `upgrade`d, version 2, documents.
+  # Version 2 is the same without the two `adjustment_` keys, and version 1 is version 2 without the two
+  # `category_slug` keys. All stay readable: a stored record is never rewritten to a newer version by reading it
+  # (an imported record may have been checked by a person, and its content does not change with the shape);
+  # whatever reads a record takes `upgrade`d, version 3, documents. (The one writer that moves a stored record to
+  # version 3 is the conversion of adjustment lines, Receipts::ConvertAdjustmentLines.)
   #
   # Every key is present and only these keys; any value but an item's `name` may be null (not known).
   # Money is a decimal string with exactly two places and a quantity one with exactly three: never a JSON
@@ -27,13 +31,23 @@ class ReceiptGroundTruth
   # category (a slip has no items) and null for any other kind. `categories_known` (a column of the
   # record, as `items_known` is) says whether the source gave them: true means every item has one and a slip
   # has its own; false means every category is null.
+  #
+  # The adjustment (version 3) is the receipt's discount or rounding apart from its items, so that total = items +
+  # adjustment (docs/domain.md, "Receipt adjustment"): `adjustment_amount` a money string, "0.00" when there is
+  # none (never null), and `adjustment_kind` `discount` or `rounding`, null exactly when the amount is zero. A
+  # rounding is within ±0.10, a discount negative, and a card slip has none. An older version reads as "0.00" and
+  # null: its receipt's adjustment, if it had one, is an item line there.
   module Document
-    VERSIONS = [ 1, 2 ].freeze
-    CURRENT_VERSION = 2
+    VERSIONS = [ 1, 2, 3 ].freeze
+    CURRENT_VERSION = 3
     KEYS_V1 = %w[kind merchant fiscal_number receipt_number issued_at total currency card_last4 is_return items].freeze
     ITEM_KEYS_V1 = %w[name quantity unit_price amount discount].freeze
-    KEYS = (KEYS_V1[0...-1] + %w[category_slug items]).freeze
+    KEYS_V2 = (KEYS_V1[0...-1] + %w[category_slug items]).freeze
     ITEM_KEYS = (ITEM_KEYS_V1 + %w[category_slug]).freeze
+    KEYS = (KEYS_V2[0...-1] + %w[adjustment_amount adjustment_kind items]).freeze
+    ADJUSTMENT_KINDS = %w[discount rounding].freeze
+    NO_ADJUSTMENT = "0.00".freeze
+    ROUNDING_LIMIT = BigDecimal("0.10")
     TEXT_KEYS = %w[merchant fiscal_number receipt_number].freeze
     KINDS = %w[fiscal card_slip].freeze
     MONEY = /\A-?\d{1,13}\.\d{2}\z/
@@ -45,29 +59,44 @@ class ReceiptGroundTruth
 
     module_function
 
-    # A document of `version` with every key and nothing known.
+    # A document of `version` with every key and nothing known (no adjustment: "0.00").
     def blank(version = CURRENT_VERSION)
-      keys(version).index_with { nil }.merge("items" => [])
+      document = keys(version).index_with { nil }.merge("items" => [])
+      version >= 3 ? document.merge("adjustment_amount" => NO_ADJUSTMENT) : document
     end
 
     def keys(version)
-      version == 1 ? KEYS_V1 : KEYS
+      case version
+      when 1 then KEYS_V1
+      when 2 then KEYS_V2
+      else KEYS
+      end
     end
 
     def item_keys(version)
       version == 1 ? ITEM_KEYS_V1 : ITEM_KEYS
     end
 
-    # `document` of schema `version` as a version 2 document, a new object (the stored one is left alone).
-    # Version 1 had no categories: they come out null. Not a document (or an unknown version) comes back as it
-    # is, for the validator to refuse.
+    # `document` of schema `version` as a current (version 3) document, a new object (the stored one is left
+    # alone), one version at a time: version 1 had no categories (they come out null), version 2 no adjustment
+    # ("0.00" and null). Not a document (or an unknown version) comes back as it is, for the validator to refuse.
     def upgrade(document, version)
       return document unless document.is_a?(Hash) && VERSIONS.include?(version)
-      return document.deep_dup if version == CURRENT_VERSION
 
+      document = document.deep_dup
+      document = upgrade_1_to_2(document) if version < 2
+      document = upgrade_2_to_3(document) if version < 3
+      document
+    end
+
+    def upgrade_1_to_2(document)
       items = document["items"]
       items = items.map { |item| item.is_a?(Hash) ? item.merge("category_slug" => nil) : item } if items.is_a?(Array)
-      document.except("items").merge("category_slug" => nil, "items" => items).deep_dup
+      document.except("items").merge("category_slug" => nil, "items" => items)
+    end
+
+    def upgrade_2_to_3(document)
+      document.except("items").merge("adjustment_amount" => NO_ADJUSTMENT, "adjustment_kind" => nil, "items" => document["items"])
     end
 
     # `value` (a BigDecimal) as a decimal string with exactly `places` places, or nil when it has more places
@@ -98,6 +127,31 @@ class ReceiptGroundTruth
       problems << "is_return must be true, false or null" unless [ true, false, nil ].include?(document["is_return"])
       problems.concat(items_problems(document["items"], items_known, version))
       problems.concat(category_problems(document, categories_known, version))
+      problems.concat(adjustment_problems(document)) if version >= 3
+      problems
+    end
+
+    # Version 3: the amount is a money string (never null) in one spelling per value (no negative zero), the kind
+    # set exactly when it is not zero, and the amount within its kind's limits; a card slip has none.
+    def adjustment_problems(document)
+      amount = document["adjustment_amount"]
+      kind = document["adjustment_kind"]
+      unless amount.is_a?(String) && MONEY.match?(amount) && !(amount.start_with?("-") && BigDecimal(amount).zero?)
+        return [ "adjustment_amount must be a decimal string with two places, without a sign on zero" ]
+      end
+      return [ "adjustment_kind must be one of #{ADJUSTMENT_KINDS.join(', ')} or null" ] unless kind.nil? || ADJUSTMENT_KINDS.include?(kind)
+
+      value = BigDecimal(amount)
+      if value.zero?
+        return kind.nil? ? [] : [ "adjustment_kind must be null when there is no adjustment" ]
+      end
+
+      problems = []
+      problems << "adjustment_kind must be set when there is an adjustment" if kind.nil?
+      problems << "adjustment_amount must be within ±0.10 for a rounding" if kind == "rounding" && value.abs > ROUNDING_LIMIT
+      problems << "adjustment_amount must be negative for a discount" if kind == "discount" && !value.negative?
+      problems << "adjustment_amount must be 0.00 on a card slip" if document["kind"] == "card_slip"
+      problems
     end
 
     def items_problems(items, items_known, version = CURRENT_VERSION)

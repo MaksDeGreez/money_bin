@@ -23,7 +23,7 @@ class GroundTruthExportTest < ActiveSupport::TestCase
                    "source_format" => "dps_check01.v1", "prefilled_by" => nil, "prefill_kind" => nil,
                    "prefilled_model_version" => nil, "prefilled_prompt_version" => nil, "categories_prefilled_by" => nil,
                    "categories_reviewed_at" => nil, "checked_at" => "2026-10-05T10:00:00+03:00", "check_outcome" => "matches", "qr_check" => "agrees",
-                   "items_known" => true, "categories_known" => false, "schema_version" => 2, "stored_schema_version" => 1 },
+                   "items_known" => true, "categories_known" => false, "schema_version" => 3, "stored_schema_version" => 1 },
       market.except("document", "saved_at"))
     assert_equal receipt_ground_truths(:market_dps).updated_at.to_i, Time.iso8601(market["saved_at"]).to_i
     assert_equal "1250.40", market["document"]["total"]
@@ -38,10 +38,11 @@ class GroundTruthExportTest < ActiveSupport::TestCase
     assert_equal "Ground-truth export: 2 records written to ground_truth.jsonl\n", @output.string
   end
 
-  test "one shape: a version 1 record is written as version 2, its categories null and not known" do
+  test "one shape: a version 1 record is written as version 3, its categories null and not known, no adjustment" do
     export
     lines.each do |line|
-      assert_equal 2, line["schema_version"]
+      assert_equal 3, line["schema_version"]
+      assert_equal [ "0.00", nil ], line["document"].values_at("adjustment_amount", "adjustment_kind")
       assert_equal ReceiptGroundTruth::Document::KEYS.sort, line["document"].keys.sort
       assert line["document"]["items"].all? { |item| ReceiptGroundTruth::Document::ITEM_KEYS.sort == item.keys.sort }
       assert_empty ReceiptGroundTruth::Document.problems(line["document"], items_known: line["items_known"],
@@ -52,7 +53,7 @@ class GroundTruthExportTest < ActiveSupport::TestCase
 
   test "a manual record carries its categories, what pre-filled it and which categoriser suggested" do
     ReceiptGroundTruth.manual.delete_all
-    document = ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal", "total" => "60.00",
+    document = ReceiptGroundTruth::Document.blank(2).merge("kind" => "fiscal", "total" => "60.00",
       "items" => [ { "name" => "Invented water", "quantity" => "2.000", "unit_price" => "30.00", "amount" => "60.00",
                      "discount" => "0.00", "category_slug" => "groceries/groceries" } ])
     receipts(:corner_receipt).ground_truths.create!(source: :manual, schema_version: 2, items_known: true, categories_known: true,
@@ -72,7 +73,7 @@ class GroundTruthExportTest < ActiveSupport::TestCase
 
   test "a reviewed record carries the time its categories were reviewed, and its saved time stays" do
     ReceiptGroundTruth.manual.delete_all
-    document = ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal", "total" => "60.00",
+    document = ReceiptGroundTruth::Document.blank(2).merge("kind" => "fiscal", "total" => "60.00",
       "items" => [ { "name" => "Invented water", "quantity" => "2.000", "unit_price" => "30.00", "amount" => "60.00",
                      "discount" => "0.00", "category_slug" => "groceries/groceries" } ])
     record = receipts(:corner_receipt).ground_truths.create!(source: :manual, schema_version: 2, items_known: true,
@@ -85,6 +86,21 @@ class GroundTruthExportTest < ActiveSupport::TestCase
     assert_equal "2026-11-20T09:30:00+02:00", corner["categories_reviewed_at"], "ISO 8601, Kyiv time"
     assert_equal "invented-categoriser", corner["categories_prefilled_by"], "what was on the form stays"
     assert_equal saved_at.to_i, Time.iso8601(corner["saved_at"]).to_i
+  end
+
+  test "a version 3 record carries its adjustment as stored" do
+    ReceiptGroundTruth.manual.delete_all
+    document = ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal", "total" => "59.95",
+      "adjustment_amount" => "-0.05", "adjustment_kind" => "rounding",
+      "items" => [ { "name" => "Invented water", "quantity" => nil, "unit_price" => nil, "amount" => "60.00",
+                     "discount" => "0.00", "category_slug" => nil } ])
+    receipts(:corner_receipt).ground_truths.create!(source: :manual, schema_version: 3, items_known: true,
+      prefilled_by: ReceiptGroundTruth::PREFILLED_BY_HAND, document:)
+
+    export
+    corner = lines.find { |line| line["source"] == "manual" }
+    assert_equal [ 3, 3 ], corner.values_at("schema_version", "stored_schema_version")
+    assert_equal [ "-0.05", "rounding" ], corner["document"].values_at("adjustment_amount", "adjustment_kind")
   end
 
   test "a record that the receipt's QR values now contradict is marked" do
@@ -121,6 +137,41 @@ class GroundTruthExportTest < ActiveSupport::TestCase
     assert PrivateFolder.inside_git_repository?(File.join(link, "deeper", "not-yet"))
     assert_raises(GroundTruthExport::Error) { export(File.join(link, "out")) }
     assert_not PrivateFolder.inside_git_repository?(File.join(outside, "plain"))
+  ensure
+    FileUtils.remove_entry(outside) if outside
+  end
+
+  test "a link followed by .. is resolved by the filesystem: the folder checked is the folder written to" do
+    checkout = File.join(@root, "checkout")
+    FileUtils.mkdir_p(File.join(checkout, ".git"))
+    FileUtils.mkdir_p(File.join(checkout, "nested", "deeper"))
+    outside = Dir.mktmpdir("ground-truth-export-dotdot")
+    link = File.join(outside, "link")
+    File.symlink(File.join(checkout, "nested", "deeper"), link)
+    sneaky = File.join(link, "..", "out")
+
+    assert_equal Pathname(File.join(checkout, "nested", "out")).expand_path.to_s.delete_prefix("/private"),
+      PrivateFolder.resolve(sneaky).to_s.delete_prefix("/private"), "through the link, then up from where it points"
+    assert PrivateFolder.inside_git_repository?(sneaky), "a textual expansion would say outside/out"
+    assert_raises(GroundTruthExport::Error) { export(sneaky) }
+    assert_not File.exist?(File.join(checkout, "nested", "out")), "nothing is written inside the checkout"
+
+    assert_equal 2, export(File.join(outside, "plain", "..", "fine"))
+    assert File.exist?(File.join(outside, "fine", GroundTruthExport::FILE_NAME))
+  ensure
+    FileUtils.remove_entry(outside) if outside
+  end
+
+  test "a file in the place of a folder, or a link to nowhere, is refused as the filesystem would refuse it" do
+    outside = Dir.mktmpdir("export-path-test")
+    File.write(File.join(outside, "a-file"), "")
+    File.symlink(File.join(outside, "nowhere"), File.join(outside, "dangling"))
+
+    assert_raises(PrivateFolder::Unresolvable) { PrivateFolder.resolve(File.join(outside, "a-file", "..", "out")) }
+    error = assert_raises(GroundTruthExport::Error) { export(File.join(outside, "a-file", "..", "out")) }
+    assert_match(/cannot be used/, error.message)
+    assert_raises(GroundTruthExport::Error) { export(File.join(outside, "dangling", "out")) }
+    assert_not File.exist?(File.join(outside, "out"))
   ensure
     FileUtils.remove_entry(outside) if outside
   end

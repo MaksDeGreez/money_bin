@@ -69,6 +69,62 @@ class Receipts::AcceptTest < ActiveSupport::TestCase
     assert receipt.items_match_total?
   end
 
+  test "a new expense books the items with the adjustment spread over its lines" do
+    receipt = receipts(:corner_receipt)
+    receipt.update!(total: "150.00", adjustment_amount: "-2.50", adjustment_kind: "discount")
+
+    transaction = accept(receipt, account: accounts(:card_uah))
+
+    assert_equal BigDecimal("-150.00"), transaction.amount
+    # 2.50 over 57.50 and 95.00: 0.94 and 1.55 toward zero, the kopeck left to the larger line.
+    assert_equal [ [ "groceries/groceries", BigDecimal("-56.56") ], [ nil, BigDecimal("-93.44") ] ], line_summary(transaction)
+    assert_equal [ "a line has no category" ], Receipts::Accept.review_reasons(receipt.reload, transaction.lines.map { |line| { category_id: line.category_id } })
+  end
+
+  test "the printed total is compared with the items and the adjustment" do
+    receipt = receipts(:corner_receipt)
+    receipt_items(:corner_sandwich).update!(category: categories(:takeaway))
+    receipt.update!(adjustment_amount: "-2.50", adjustment_kind: "discount")
+
+    transaction = accept(receipt, account: accounts(:card_uah))
+
+    assert transaction.needs_review?
+    assert_equal [ "the items with the adjustment sum to 150.0, not to the printed total 152.5" ],
+      Receipts::Accept.review_reasons(receipt.reload, [ { category_id: 1 } ])
+  end
+
+  test "accepting again spreads the adjustment and must still match the booked amount" do
+    receipt = receipts(:market_receipt)
+    receipt_items(:market_soap).update!(amount: "250.05")
+    receipt.update!(adjustment_amount: "-0.05", adjustment_kind: "rounding")
+
+    transaction = accept(receipt)
+
+    # 0.05 over 1000.40 and 250.05: 4 and 0 kopecks, the kopeck left to the larger line.
+    assert_equal [ [ "groceries/groceries", BigDecimal("-1000.35") ], [ "household-shopping/household-supplies", BigDecimal("-250.05") ] ],
+      line_summary(transaction)
+    assert_equal BigDecimal("-1250.40"), transaction.amount
+
+    receipt.update!(adjustment_amount: "-0.10")
+    error = assert_raises(Receipts::Accept::TotalMismatch) { accept(receipt) }
+    assert_equal "the items with the adjustment sum to 1250.35 but the transaction amount is -1250.4", error.message
+  end
+
+  test "an adjustment that would take a line below zero is refused and books nothing" do
+    receipt = receipts(:corner_receipt)
+    receipt_items(:corner_water).update!(amount: "0.01", unit_price: nil, quantity: nil)
+    receipt_items(:corner_sandwich).update!(amount: "0.01", category: categories(:takeaway))
+    receipt_items(:corner_deposit).update!(amount: "0.01", unit_price: nil, category: categories(:cafes))
+    receipt.update!(total: "0.01", adjustment_amount: "-0.02", adjustment_kind: "discount")
+
+    error = assert_no_difference("Transaction.count") do
+      assert_raises(Receipts::Accept::AdjustmentNotSpreadable) { accept(receipt, account: accounts(:card_uah)) }
+    end
+    assert_equal "the receipt's discount of -0.02 cannot be spread over its lines: the adjustment would take a line below zero",
+      error.message
+    assert receipt.reload.extracted?
+  end
+
   test "accepting again with a total that differs moves the transaction to needs_review" do
     receipt = receipts(:market_receipt)
     receipt.update!(total: "1300.40")

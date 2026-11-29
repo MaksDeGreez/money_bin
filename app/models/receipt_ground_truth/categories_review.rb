@@ -12,10 +12,10 @@ class ReceiptGroundTruth
   #   (ADJUSTMENT_NAMES, named exactly so): a rounding or a discount line is not an item a categoriser
   #   reads, and moving it off the item list is no change of a category.
   #
-  # Both documents are version 2 (ReceiptGroundTruth#current_document, Snapshot.document).
+  # Both documents are of the current version (ReceiptGroundTruth#current_document, Snapshot.document).
   module CategoriesReview
-    # The lines a receipt prints for a rounding and a discount ("rounding", "discount"), not items.
-    ADJUSTMENT_NAMES = %w[Округлення Знижка].freeze
+    # The lines a receipt prints for a rounding and a discount, not items (Receipt::ADJUSTMENT_LINE_NAMES).
+    ADJUSTMENT_NAMES = Receipt::ADJUSTMENT_LINE_NAMES.keys.freeze
 
     module_function
 

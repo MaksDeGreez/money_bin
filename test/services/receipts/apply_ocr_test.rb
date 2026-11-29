@@ -88,6 +88,16 @@ class Receipts::ApplyOcrTest < ActiveSupport::TestCase
     assert_not ReceiptItem.exists?(id: old_ids)
   end
 
+  test "a new answer resets the adjustment: it belonged to the items it replaces" do
+    receipt = receipts(:corner_receipt)
+    receipt.update!(adjustment_amount: "-0.05", adjustment_kind: "rounding")
+
+    apply(receipt, ml_ocr_result(receipt: { kind: "card_slip", items: [] }))
+
+    assert_equal [ BigDecimal("0"), nil ], receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+    assert receipt.card_slip?, "a slip may follow: it has no adjustment"
+  end
+
   test "a result always moves the receipt's version, so a review form rendered before it cannot save over it" do
     receipt = receipts(:new_receipt)
     apply(receipt, ml_ocr_result)

@@ -11,7 +11,7 @@
 # - The date: the Kyiv date of `issued_at`, else of `qr_issued_at`. With neither there is nothing to search
 #   (never today: a wrong day would offer wrong rows).
 # - The amounts: the distinct known positive values among the printed `total`, the booking total (the items'
-#   sum, or a slip's total: Receipt#booking_total) and `qr_total`. A receipt read with a missing line still
+#   sum plus the adjustment, or a slip's total: Receipt#booking_total) and `qr_total`. A receipt read with a missing line still
 #   finds its bank row by its total, and one whose total was misread by its items.
 # - An unknown receipt currency searches every account, as Receipts::Accept books an unknown currency on any
 #   account; a known one only accounts in that currency.

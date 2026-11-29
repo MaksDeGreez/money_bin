@@ -1,5 +1,6 @@
 require "test_helper"
 require_relative "../../support/ml_service_stubs"
+require "tmpdir"
 
 # "Save as ground truth" from the review form: Receipts::Review with intent "ground_truth", which saves the form
 # and then writes the manual record through Receipts::SaveGroundTruth (docs/domain.md, "Manual ground truth").
@@ -55,13 +56,14 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
 
     truth = record
     assert_equal "Corner Shop No. 2", @receipt.reload.merchant_name, "the form is saved as Save does"
-    assert_equal 2, truth.schema_version
+    assert_equal 3, truth.schema_version
     assert truth.items_known
     assert truth.categories_known
     document = truth.document
     assert_equal({ "kind" => "fiscal", "merchant" => "Corner Shop No. 2", "fiscal_number" => nil, "receipt_number" => nil,
                    "issued_at" => "2026-10-08T12:05:00+03:00", "total" => "152.50", "currency" => "UAH", "card_last4" => nil,
-                   "is_return" => nil, "category_slug" => nil }, document.except("items"))
+                   "is_return" => nil, "category_slug" => nil, "adjustment_amount" => "0.00", "adjustment_kind" => nil },
+      document.except("items"))
     assert_equal [
       { "name" => "Sparkling water 1.5 l", "quantity" => "2.000", "unit_price" => "30.00", "amount" => "60.00",
         "discount" => "0.00", "category_slug" => "groceries/groceries" },
@@ -312,6 +314,31 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     assert_equal before, record.reload.attributes
   end
 
+  test "the record carries the receipt's adjustment, and a changed adjustment is a change to confirm" do
+    saved, = label(categorised_form(total: "152.47", adjustment_amount: "-0.03", adjustment_kind: "rounding"))
+    assert saved
+    assert_equal [ "-0.03", "rounding" ], record.document.values_at("adjustment_amount", "adjustment_kind")
+    assert_equal "152.50", record.document["items"].sum { |item| BigDecimal(item["amount"]) }.then { |sum| JsonFormat.money(sum) }
+
+    saved, review = label(categorised_form(adjustment_amount: "-0.05", adjustment_kind: "rounding"))
+    assert_not saved
+    assert review.confirmation_needed?
+    assert_includes review.ground_truth.diff.fields, "adjustment_amount"
+  end
+
+  test "a record stored in an older version that says the same is unchanged: nothing is rewritten" do
+    assert label.first
+    stored = record
+    v2 = stored.document.except("adjustment_amount", "adjustment_kind")
+    stored.update_columns(schema_version: 2, document: v2)
+    before = stored.reload.attributes
+
+    saved, review = label
+    assert saved
+    assert_equal :unchanged, review.ground_truth.status
+    assert_equal before, record.attributes, "still version 2, the same document and updated_at"
+  end
+
   test "replacing a checked manual record clears the check" do
     assert label.first
     record.record_check!(matches: true)
@@ -371,6 +398,33 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
     assert_not replace(params).review_cleared?
     assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+  end
+
+  test "after the conversion moved a rounding line into the adjustment, saving again keeps the mark" do
+    @receipt.update!(total: "152.47")
+    @receipt.items.create!(position: 4, name: "Округлення", amount: BigDecimal("-0.03"), discount: 0, category: categories(:groceries))
+    # The page sends an empty field for a quantity or unit price the line does not have.
+    as_page = ->(**changes) { categorised_form(**changes).tap { |params| rows(params).each_value { |row| row[:quantity] ||= ""; row[:unit_price] ||= "" } } }
+    label_reviewed(as_page.call)
+    prefilled = record.categories_prefilled_by
+    dir = Dir.mktmpdir("adjustment-conversion")
+    Receipts::ConvertAdjustmentLines.call(dir, output: StringIO.new)
+
+    converted = record.reload
+    assert_equal [ 3, "-0.03", "rounding" ], [ converted.schema_version, *converted.document.values_at("adjustment_amount", "adjustment_kind") ]
+    assert_equal [ BigDecimal("-0.03"), "rounding" ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+
+    saved, review = label(as_page.call)
+    assert saved
+    assert_equal :unchanged, review.ground_truth.status, "the receipt and its record say the same after the conversion"
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+
+    question = replace(as_page.call(merchant_name: "Corner Shop Ltd"))
+    assert_not question.review_cleared?, "no real item's category changed"
+    assert_equal [ REVIEWED_AT, prefilled ], record.reload.values_at(:categories_reviewed_at, :categories_prefilled_by)
+    assert_equal [ "-0.03", "rounding" ], record.document.values_at("adjustment_amount", "adjustment_kind")
+  ensure
+    FileUtils.remove_entry(dir) if dir
   end
 
   test "another category on an item clears the mark, and the question says so" do
@@ -527,7 +581,7 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
   end
 
   test "a form filled from the tax-service record is pre-filled by that record, even after a plain save" do
-    ReceiptGroundTruth.create!(receipt: @receipt, source: :dps_xml, schema_version: 2, items_known: true,
+    ReceiptGroundTruth.create!(receipt: @receipt, source: :dps_xml, schema_version: ReceiptGroundTruth::SCHEMA_VERSION, items_known: true,
       source_sha256: "b" * 64, source_format: "dps_check01.v1",
       document: ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal"))
     assert Receipts::Review.new(Receipt.find(@receipt.id), categorised_form(filled_from: "dps_xml"), intent: "save").call

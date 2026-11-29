@@ -230,6 +230,46 @@ class ReceiptsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-money-totals-target=total]", "160.00 UAH"
   end
 
+  test "the form has the adjustment and its kind, and the difference takes the adjustment off" do
+    receipt = receipts(:corner_receipt)
+    receipt.update_columns(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+
+    get receipt_path(receipt)
+
+    assert_select "##{dom_id(receipt, :items)}" do
+      assert_select "input[name='receipt[adjustment_amount]'][value=?][data-money-totals-adjustment]", "-0.03"
+      assert_select "select[name='receipt[adjustment_kind]'] option[selected][value=?]", "rounding"
+      assert_select "select[name='receipt[adjustment_kind]'] option[value='']", "None"
+    end
+    assert_select "[data-money-totals-target=adjustment]", "-0.03 UAH"
+    assert_select "[data-money-totals-target=sum]", "152.50 UAH"
+    assert_select "[data-money-totals-target=difference]", "0.00 UAH"
+  end
+
+  test "a refused adjustment is shown next to its field with the typed value" do
+    receipt = receipts(:corner_receipt)
+
+    patch receipt_path(receipt), params: { intent: "save", receipt: { lock_version: receipt.lock_version, adjustment_amount: "0.50",
+      adjustment_kind: "rounding" } }
+
+    assert_response :unprocessable_entity
+    assert_select "input[name='receipt[adjustment_amount]'][value=?][aria-invalid]", "0.50"
+    assert_select ".field-error", "Adjustment amount must be within ±0.10 for a rounding"
+  end
+
+  test "read-only, the items show the adjustment and the difference after it" do
+    receipt = receipts(:corner_receipt)
+    receipt.update_columns(total: BigDecimal("150.00"), adjustment_amount: BigDecimal("-2.50"), adjustment_kind: "discount",
+      ocr_requested_at: 1.minute.ago)
+
+    get receipt_path(receipt)
+
+    assert_select "##{dom_id(receipt, :data)}" do
+      assert_select ".data-row", text: /Adjustment \(discount\)\s*-2.50 UAH/
+      assert_select ".data-row", text: /Difference\s*Items with the adjustment match the total/
+    end
+  end
+
   test "a receipt being read again shows its stored data read-only, without the form" do
     receipt = receipts(:corner_receipt)
     receipt.update_columns(ocr_requested_at: 1.minute.ago)
@@ -725,6 +765,17 @@ class ReceiptsControllerTest < ActionDispatch::IntegrationTest
     get receipt_path(receipt)
 
     assert_select ".booking-option .badge", text: "Items sum to 152.50 UAH"
+  end
+
+  test "with an adjustment, a candidate is compared with the items and the adjustment" do
+    receipt = receipts(:corner_receipt)
+    receipt.update_columns(total: BigDecimal("160.00"), adjustment_amount: BigDecimal("-0.05"), adjustment_kind: "rounding")
+    Transaction.create!(account: accounts(:card_uah), occurred_on: Date.new(2026, 10, 8), amount: "-160.00", source: :bank,
+                        lines_attributes: [ { amount: "-160.00" } ])
+    get receipt_path(receipt)
+
+    assert_select ".booking-option .badge", text: "Items with the adjustment sum to 152.45 UAH"
+    assert_select ".booking-option li", text: /refused until the items \(with the receipt's adjustment\) sum to its amount/
   end
 
   test "Accept onto a chosen transaction lands on it, and books no new one" do

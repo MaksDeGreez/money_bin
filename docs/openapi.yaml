@@ -759,10 +759,12 @@ components:
       type: object
       description: >-
         `category` (the accepted one), `suggested_category` and `confidence` are a card slip's own (a slip has no
-        items); they are null on any other receipt.
+        items); they are null on any other receipt. `adjustment_amount` is what the receipt adds to or takes off its
+        items as a whole (a discount or a rounding, signed; "0.00" when there is none, and always on a card slip), so
+        that the total is the items plus the adjustment.
       additionalProperties: false
       required: [id, status, kind, incomplete, merchant, issued_at, issued_on, total, currency, transaction_id, category,
-        suggested_category, confidence, items_count]
+        suggested_category, confidence, adjustment_amount, adjustment_kind, items_count]
       properties:
         id:
           type: integer
@@ -801,6 +803,15 @@ components:
           minimum: 0
           maximum: 1
           description: The categoriser's confidence in a card slip's suggested category (a probability, not money).
+        adjustment_amount:
+          $ref: "#/components/schemas/Money"
+        adjustment_kind:
+          type: string
+          nullable: true
+          enum: [discount, rounding, null]
+          description: >-
+            What adjustment_amount is: a discount on the whole receipt (negative) or the register's rounding of the
+            total (within ±0.10); null when adjustment_amount is "0.00".
         items_count:
           type: integer
 
@@ -841,10 +852,13 @@ components:
       type: object
       description: >-
         `category` (the accepted one), `suggested_category` and `confidence` are a card slip's own (a slip has no
-        items); they are null on any other receipt.
+        items); they are null on any other receipt. `adjustment_amount` is what the receipt adds to or takes off its
+        items as a whole (a discount or a rounding, signed; "0.00" when there is none, and always on a card slip), so
+        that the total is the items plus the adjustment. `items_total` is the sum of the item amounts: when
+        everything was read, total = items_total + adjustment_amount.
       additionalProperties: false
       required: [id, status, kind, incomplete, merchant, issued_at, issued_on, total, currency, transaction_id, category,
-        suggested_category, confidence, items_count, items_total, items]
+        suggested_category, confidence, adjustment_amount, adjustment_kind, items_count, items_total, items]
       properties:
         id:
           type: integer
@@ -882,6 +896,15 @@ components:
           minimum: 0
           maximum: 1
           description: The categoriser's confidence in a card slip's suggested category (a probability, not money).
+        adjustment_amount:
+          $ref: "#/components/schemas/Money"
+        adjustment_kind:
+          type: string
+          nullable: true
+          enum: [discount, rounding, null]
+          description: >-
+            What adjustment_amount is: a discount on the whole receipt (negative) or the register's rounding of the
+            total (within ±0.10); null when adjustment_amount is "0.00".
         items_count:
           type: integer
         items_total:

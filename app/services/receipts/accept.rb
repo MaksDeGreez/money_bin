@@ -1,6 +1,6 @@
 module Receipts
   # Books a receipt into the ledger. The rule: the transaction's lines are the item amounts summed per
-  # category (CategoryLines, shared with manual entry).
+  # category, with the receipt's adjustment spread over them (CategoryLines, shared with manual entry).
   #
   #   transaction = Receipts::Accept.call(receipt, account: card)                    # a new expense
   #   transaction = Receipts::Accept.call(receipt, link: 812, link_lock_version: 3)  # onto a ledger transaction
@@ -9,6 +9,10 @@ module Receipts
   # - Items are grouped by `category`; items without one form a single line with no category. Only
   #   `category` counts: a `suggested_category` is used only after it was copied to `category`.
   #   A group whose items sum to zero (a free item) adds no line.
+  # - The receipt's adjustment (a discount or a rounding of the whole receipt, Receipt#adjustment) is spread over
+  #   the lines with a positive sum, in proportion, in whole kopecks (CategoryLines.build), so the lines sum to
+  #   the items plus the adjustment: the booked total. It is refused (AdjustmentNotSpreadable) when no line has
+  #   a positive sum or a line would go below zero.
   # - A card slip (`kind` card_slip) has no items: it is booked as one line, its `total` in the receipt's own
   #   `category` (no category gives a line with none). A slip that still has items is refused, and so is
   #   one without a total.
@@ -22,7 +26,7 @@ module Receipts
   #   (`link_lock_version`, else TransactionChanged), an expense and not a transfer leg (NotLinkable), without
   #   another receipt (AlreadyLinked), in the receipt's currency when that is known (CurrencyMismatch). Its
   #   earlier state is recorded (ReceiptBooking), then its lines are replaced.
-  # - Rebooking: the booked total (the items' sum, or a slip's total) must be the absolute value of the
+  # - Rebooking: the booked total (the items' sum plus the adjustment, or a slip's total) must be the absolute value of the
   #   transaction's amount (else TotalMismatch, with both figures: the items are corrected, nothing is added).
   #   The lines are replaced and carry its sign, with no `category_origin` (a receipt's categories are the
   #   person's own).
@@ -34,7 +38,7 @@ module Receipts
   #   normalisation decides what is the same payee). A linked transaction that already has a payee keeps
   #   it; only an empty one is filled. A blank merchant name sets no payee.
   # - The transaction ends `needs_review` when a line has no category or when the receipt's printed `total`
-  #   is known and the items do not sum to it (Receipt#total_difference says by how much; the items are
+  #   is known and the items with the adjustment do not sum to it (Receipt#total_difference says by how much; the items are
   #   still booked, since the person may have edited them on purpose). Otherwise it ends `confirmed`, also
   #   when it was a `draft`: accepting the receipt is the review. The receipt ends `reviewed` and linked to
   #   the transaction. `review_reasons` says why in words a person reads.
@@ -75,16 +79,28 @@ module Receipts
     class TransactionChanged < Error; end
     # The chosen transaction was deleted.
     class LinkGone < Error; end
+    # The receipt's adjustment cannot be spread over the lines (CategoryLines::Unspreadable).
+    class AdjustmentNotSpreadable < Error; end
 
-    # The booked total (the items' sum, or a slip's total) is not the linked transaction's amount.
+    # The booked total (the items' sum plus the adjustment, or a slip's total) is not the linked transaction's
+    # amount.
     class TotalMismatch < Error
       attr_reader :items_total, :transaction_amount
 
-      def initialize(items_total:, transaction_amount:, slip: false)
+      def initialize(items_total:, transaction_amount:, slip: false, adjusted: false)
         @items_total = items_total
         @transaction_amount = transaction_amount
-        what = slip ? "the slip's total is" : "the items sum to"
-        super("#{what} #{items_total.to_s('F')} but the transaction amount is #{transaction_amount.to_s('F')}")
+        super("#{Accept.booked_what(slip:, adjusted:)} #{items_total.to_s('F')} but the transaction amount is " \
+          "#{transaction_amount.to_s('F')}")
+      end
+    end
+
+    # What the booked total is, in words: "the slip's total is", "the items sum to", or "the items with the
+    # adjustment sum to" (a receipt with a discount or a rounding).
+    def self.booked_what(slip:, adjusted:)
+      if slip then "the slip's total is"
+      elsif adjusted then "the items with the adjustment sum to"
+      else "the items sum to"
       end
     end
 
@@ -92,8 +108,9 @@ module Receipts
     def self.review_reasons(receipt, lines)
       reasons = []
       reasons << "a line has no category" if CategoryLines.uncategorised?(lines)
-      if !receipt.card_slip? && receipt.total && receipt.total != receipt.items_total
-        reasons << "the items sum to #{receipt.items_total.to_s('F')}, not to the printed total #{receipt.total.to_s('F')}"
+      if !receipt.card_slip? && receipt.total && !receipt.items_match_total?
+        what = booked_what(slip: false, adjusted: !receipt.adjustment.zero?)
+        reasons << "#{what} #{receipt.booking_total.to_s('F')}, not to the printed total #{receipt.total.to_s('F')}"
       end
       reasons
     end
@@ -114,6 +131,7 @@ module Receipts
       @receipt.with_lock do
         check_status
         entries = entries_to_book
+        @adjustment = @receipt.card_slip? ? BigDecimal("0") : @receipt.adjustment
 
         # A savepoint: the unique indexes (one receipt per transaction, one record per receipt and per
         # transaction) are the backstop against a parallel booking, and PostgreSQL aborts a transaction after a
@@ -236,12 +254,13 @@ module Receipts
       # Replaces the lines with the receipt's, in the transaction's sign. Returns the payee Accept assigned
       # (nil when the transaction keeps its own).
       def rebook(transaction, entries)
-        total = CategoryLines.total(entries)
+        total = booked_total(entries)
         if total != transaction.amount.abs
-          raise TotalMismatch.new(items_total: total, transaction_amount: transaction.amount, slip: @receipt.card_slip?)
+          raise TotalMismatch.new(items_total: total, transaction_amount: transaction.amount, slip: @receipt.card_slip?,
+            adjusted: !@adjustment.zero?)
         end
 
-        lines = CategoryLines.build(entries, sign: transaction.amount.negative? ? -1 : 1)
+        lines = lines_for(entries, sign: transaction.amount.negative? ? -1 : 1)
         old_lines = transaction.lines.map { |line| { id: line.id, _destroy: true } }
         payee = receipt_payee unless transaction.payee_id
         transaction.update!(lines_attributes: old_lines + lines, status: status_for(lines), payee: transaction.payee || payee)
@@ -259,13 +278,13 @@ module Receipts
         raise AccountRequired, "a receipt without a transaction needs an account" unless @account
         check_currency(@account)
 
-        total = CategoryLines.total(entries)
+        total = booked_total(entries)
         unless total.positive?
-          what = @receipt.card_slip? ? "the slip's total is" : "the items sum to"
+          what = self.class.booked_what(slip: @receipt.card_slip?, adjusted: !@adjustment.zero?)
           raise NothingToBook, "#{what} #{total.to_s('F')}, so there is no expense to book"
         end
 
-        lines = CategoryLines.build(entries, sign: -1)
+        lines = lines_for(entries, sign: -1)
         payee = receipt_payee
         transaction = Transaction.create!(
           account: @account, amount: -total, source: :receipt, status: status_for(lines),
@@ -304,6 +323,18 @@ module Receipts
         payee = Payee.find_or_create_by_name!(name)
         @payee_created = payee.previously_new_record?
         payee
+      end
+
+      # The items' sum plus the adjustment (a slip's total for a slip).
+      def booked_total(entries)
+        CategoryLines.total(entries) + @adjustment
+      end
+
+      def lines_for(entries, sign:)
+        CategoryLines.build(entries, sign:, adjustment: @adjustment)
+      rescue CategoryLines::Unspreadable => error
+        raise AdjustmentNotSpreadable, "the receipt's #{@receipt.adjustment_kind || 'adjustment'} of " \
+          "#{@adjustment.to_s('F')} cannot be spread over its lines: #{error.message}"
       end
 
       def status_for(lines)

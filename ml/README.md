@@ -1247,8 +1247,9 @@ nothing is written either until every file has passed (a refused value leaves th
   it existed) or `item_categories`. Run ids must be unique.
 - **Ground truth** (optional): `ground_truth.jsonl` from `bin/rails "receipts:export_ground_truth[DIR]"`
   (`app/services/ground_truth_export.rb`, `docs/domain.md` "Receipt ground truth"): every line as
-  schema version 2 (or 3, when present: version 3 adds the receipt's `adjustment_amount`, a money
-  string, and `adjustment_kind`, `discount`, `rounding` or null), with `prefilled_by`, `prefilled_model_version`, `categories_prefilled_by`,
+  schema version 3 (it adds the receipt's `adjustment_amount`, a money string, `"0.00"` when there is
+  none, and `adjustment_kind`, `discount`, `rounding` or null; an export made before the app wrote
+  version 3 has version 2 lines, read the same with no adjustment), with `prefilled_by`, `prefilled_model_version`, `categories_prefilled_by`,
   `categories_reviewed_at`, `items_known`, `categories_known`, `qr_check`, `check_outcome` and a `document` whose items and
   receipt carry `category_slug`. Unknown keys are ignored. A line without `categories_known` (an
   older export) has categories when its document carries any slug; one without

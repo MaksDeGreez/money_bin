@@ -1,5 +1,5 @@
 class ReceiptGroundTruth
-  # The differences between two version 2 documents, for people: which header fields differ, and the items
+  # The differences between two current (version 3) documents, for people: which header fields differ, and the items
   # paired by their place in the list (item 1 with item 1), each with the keys that differ.
   #
   #   diff = ReceiptGroundTruth::Diff.new(saved_document, new_document)

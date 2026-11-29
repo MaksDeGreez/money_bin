@@ -22,6 +22,12 @@
 # nil until OCR reads it, and a person corrects it at review. `incomplete` marks a torn or cut-off receipt
 # whose total or date cannot be read. `card_last4` is the card's last four digits on a slip.
 #
+# The adjustment (docs/domain.md, "Receipt adjustment"): what the receipt adds to or takes off the sum of its
+# items as a whole, so that total = items + adjustment. `adjustment_amount` is one signed amount (0 when there is
+# none, never nil) and `adjustment_kind` says what it is: `discount` (a reduction of the whole receipt, always
+# negative) or `rounding` (the register rounding the total to a coin, within ±ROUNDING_LIMIT); nil exactly when
+# the amount is 0. A card slip has none. Receipts::Accept spreads it over the booked lines (CategoryLines).
+#
 # A card slip has no items: it is booked as one line, its `total` in its own `category`, which a person
 # chooses at review (Receipts::Accept). `suggested_category` and `suggested_category_confidence` are the guess for
 # a slip, from its payee's history or the transaction categoriser (Receipts::SuggestSlipCategory). Both must be
@@ -77,10 +83,18 @@ class Receipt < ApplicationRecord
   # The statuses a person reviews in the form: read and waiting (`extracted`), or accepted and changed again
   # (`reviewed`, booked once more by "Accept again").
   REVIEWABLE_STATUSES = %w[extracted reviewed].freeze
+  # The largest rounding of a total a register makes, either way: coins below 10 kopecks are out of use.
+  ROUNDING_LIMIT = BigDecimal("0.10")
+  # The item names under which a rounding ("Округлення") or a discount ("Знижка") of the whole receipt was typed
+  # before the adjustment existed, with the kind each becomes: the conversion moves them
+  # (Receipts::ConvertAdjustmentLines), and the categories-reviewed rule leaves them aside
+  # (ReceiptGroundTruth::CategoriesReview). The one list for both.
+  ADJUSTMENT_LINE_NAMES = { "Округлення" => "rounding", "Знижка" => "discount" }.freeze
 
   enum :status, { uploaded: "uploaded", processing: "processing", extracted: "extracted", reviewed: "reviewed", failed: "failed" },
     validate: true
   enum :kind, { fiscal: "fiscal", card_slip: "card_slip" }, validate: { allow_nil: true }
+  enum :adjustment_kind, { discount: "discount", rounding: "rounding" }, prefix: :adjustment, validate: { allow_nil: true }
 
   # Index filters. A receipt "with a tax QR" has at least one QR ground-truth value.
   scope :kind_unknown, -> { where(kind: nil) }
@@ -132,6 +146,10 @@ class Receipt < ApplicationRecord
   validates :currency, format: { with: Account::CURRENCY_FORMAT, message: "must be three letters (ISO 4217)" }, allow_nil: true
   validates :total, numericality: { greater_than: -Transaction::AMOUNT_LIMIT, less_than: Transaction::AMOUNT_LIMIT }, allow_nil: true
   validates :total, decimal_places: { maximum: Transaction::MONEY_DECIMAL_PLACES }
+  validates :adjustment_amount, presence: true,
+    numericality: { greater_than: -Transaction::AMOUNT_LIMIT, less_than: Transaction::AMOUNT_LIMIT }
+  validates :adjustment_amount, decimal_places: { maximum: Transaction::MONEY_DECIMAL_PLACES }
+  validate :adjustment_follows_its_kind
   validates :qr_total, numericality: { greater_than: -Transaction::AMOUNT_LIMIT, less_than: Transaction::AMOUNT_LIMIT }, allow_nil: true
   validates :qr_total, decimal_places: { maximum: Transaction::MONEY_DECIMAL_PLACES }
   validates :incomplete, inclusion: { in: [ true, false ] }
@@ -241,10 +259,15 @@ class Receipt < ApplicationRecord
     REVIEWABLE_STATUSES.include?(status) && !ocr_in_flight?
   end
 
-  # What accepting books, as a BigDecimal: the total of a card slip (one line), the items' sum otherwise. nil
-  # for a slip without a total.
+  # What accepting books, as a BigDecimal: the total of a card slip (one line), the items' sum plus the
+  # adjustment otherwise. nil for a slip without a total.
   def booking_total
-    card_slip? ? total : items_total
+    card_slip? ? total : items_total + adjustment
+  end
+
+  # The adjustment as a BigDecimal, 0 when there is none (or the amount is not readable yet).
+  def adjustment
+    adjustment_amount.is_a?(BigDecimal) ? adjustment_amount : BigDecimal("0")
   end
 
   # The items in memory that the next save keeps (the review form marks removed rows for destruction).
@@ -291,13 +314,13 @@ class Receipt < ApplicationRecord
     kept_items.sum(BigDecimal("0")) { |item| item.amount || 0 }
   end
 
-  # The printed total minus the items' sum, as a BigDecimal: positive when items are missing (OCR skipped an
-  # unreadable line), negative when there are too many. nil when the total is unknown.
+  # The printed total minus the items' sum and the adjustment, as a BigDecimal: positive when items are missing
+  # (OCR skipped an unreadable line), negative when there are too many. nil when the total is unknown.
   def total_difference
-    total - items_total if total
+    total - items_total - adjustment if total
   end
 
-  # False when the total is known and the items do not sum to it.
+  # False when the total is known and the items with the adjustment do not sum to it.
   def items_match_total?
     total_difference.nil? || total_difference.zero?
   end
@@ -307,6 +330,25 @@ class Receipt < ApplicationRecord
     def set_fingerprint
       change = attachment_changes["images"]
       self.sha256 = self.class.fingerprint(change.attachables) if change && Array.wrap(change.attachables).any?
+    end
+
+    # The kind is set exactly when there is an amount, and the amount keeps to its kind's limits.
+    def adjustment_follows_its_kind
+      amount = adjustment_amount
+      return unless amount.is_a?(BigDecimal) && errors[:adjustment_amount].empty?
+
+      if amount.zero?
+        errors.add(:adjustment_kind, "must be empty when there is no adjustment") if adjustment_kind
+        return
+      end
+      errors.add(:adjustment_amount, "must be 0 on a card slip: a slip has no items to adjust") if card_slip?
+      if adjustment_kind.nil?
+        errors.add(:adjustment_kind, "must be chosen for an adjustment (a discount or a rounding)")
+      elsif adjustment_rounding? && amount.abs > ROUNDING_LIMIT
+        errors.add(:adjustment_amount, "must be within ±0.10 for a rounding")
+      elsif adjustment_discount? && !amount.negative?
+        errors.add(:adjustment_amount, "must be negative for a discount (it takes money off the receipt)")
+      end
     end
 
     def ledger_transaction_exists

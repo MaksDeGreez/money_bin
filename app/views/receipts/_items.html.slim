@@ -1,4 +1,5 @@
-/ The items OCR read (or a person will correct), with their sum against the printed total.
+/ The items OCR read (or a person will correct), with their sum and the receipt's adjustment against the printed
+/ total.
 - items = receipt.items.includes(:category, :suggested_category).to_a
 section aria-labelledby=dom_id(receipt, :items_heading)
   h2.text-base id=dom_id(receipt, :items_heading) Items
@@ -41,6 +42,10 @@ section aria-labelledby=dom_id(receipt, :items_heading)
     .data-row
       dt.data-row-title Items sum
       dd.data-row-value.tabular-nums = receipt_money(receipt.items_total, receipt.currency)
+    - unless receipt.adjustment.zero?
+      .data-row
+        dt.data-row-title = receipt.adjustment_kind ? "Adjustment (#{receipt.adjustment_kind})" : "Adjustment"
+        dd.data-row-value.tabular-nums = receipt_money(receipt.adjustment, receipt.currency)
     .data-row
       dt.data-row-title Printed total
       dd.data-row-value.tabular-nums
@@ -55,7 +60,7 @@ section aria-labelledby=dom_id(receipt, :items_heading)
           - if difference.zero?
             = ui_badge(tone: :accent) do
               = ui_icon "check", size: :xs
-              | Items match the total
+              = receipt.adjustment.zero? ? "Items match the total" : "Items with the adjustment match the total"
           - else
             span = receipt_money(difference, receipt.currency)
             = ui_badge (difference.positive? ? "Items missing" : "Items over the total"), tone: :danger

@@ -207,10 +207,11 @@ module GroundTruthImport
       assert_equal before, record.attributes
     end
 
-    test "new records are written in schema version 2, with no categories" do
+    test "new records are written in schema version 3, with no categories and no adjustment" do
       write_dps_file(MARKET, dps_xml)
       import
-      assert_equal 2, record.schema_version
+      assert_equal 3, record.schema_version
+      assert_equal [ "0.00", nil ], record.document.values_at("adjustment_amount", "adjustment_kind")
       assert_not record.categories_known
       assert_nil record.document["category_slug"]
       assert record.document["items"].all? { |item| item.key?("category_slug") && item["category_slug"].nil? }
@@ -219,9 +220,22 @@ module GroundTruthImport
     test "a checked record stored in schema version 1 stays as it is when its file is unchanged, never a conflict" do
       write_dps_file(MARKET, dps_xml)
       import
-      v1 = record.document.except("category_slug").merge("items" => record.document["items"].map { |item| item.except("category_slug") })
+      v1 = record.document.except("category_slug", "adjustment_amount", "adjustment_kind")
+        .merge("items" => record.document["items"].map { |item| item.except("category_slug") })
       record.update_columns(schema_version: 1, document: v1)
       record.record_check!(matches: true)
+      before = record.reload.attributes
+
+      report = import
+
+      assert_equal({ unchanged: 1, conflict: 0, replaced: 0 }, counts(report, :unchanged, :conflict, :replaced))
+      assert_equal before, record.reload.attributes
+    end
+
+    test "a record stored in schema version 2 stays as it is when its file is unchanged" do
+      write_dps_file(MARKET, dps_xml)
+      import
+      record.update_columns(schema_version: 2, document: record.document.except("adjustment_amount", "adjustment_kind"))
       before = record.reload.attributes
 
       report = import

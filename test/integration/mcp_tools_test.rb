@@ -187,6 +187,18 @@ class McpToolsTest < ActionDispatch::IntegrationTest
     assert_tool_error(mcp_call_tool("get_receipt", {}), "Missing required arguments: id")
   end
 
+  test "get_receipt names a receipt's adjustment, and its structured content carries it" do
+    receipt = receipts(:corner_receipt)
+    receipt.update_columns(total: BigDecimal("150.00"), adjustment_amount: BigDecimal("-2.50"), adjustment_kind: "discount")
+
+    result = mcp_call_tool("get_receipt", { id: receipt.id })
+    assert_includes result.dig("content", 0, "text"),
+      "Adjustment of the whole receipt (discount): -2.50, so the items and the adjustment sum to 150.00."
+    assert_equal [ "152.50", "-2.50", "discount" ], result["structuredContent"].values_at("items_total", "adjustment_amount", "adjustment_kind")
+    assert_equal %w[discount rounding] + [ nil ], mcp_tools["get_receipt"].dig("outputSchema", "properties", "adjustment_kind", "enum")
+    assert_not_includes mcp_call_tool("get_receipt", { id: receipts(:market_receipt).id }).dig("content", 0, "text"), "Adjustment"
+  end
+
   test "a card slip's category in the text of both tools: the accepted one, else the suggestion said to be one" do
     slip = receipts(:corner_receipt)
     slip.items.delete_all

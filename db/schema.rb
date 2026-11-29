@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -323,6 +323,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.timestamptz "categorised_at"
     t.string "categoriser_error"
     t.bigint "ocr_batch_id"
+    t.decimal "adjustment_amount", precision: 15, scale: 2, default: "0.0", null: false
+    t.string "adjustment_kind"
     t.index "COALESCE(issued_at, (created_at AT TIME ZONE 'UTC'::text)) DESC, id DESC", name: "index_receipts_on_sort_time_and_id"
     t.index ["batch"], name: "index_receipts_on_batch"
     t.index ["category_id"], name: "index_receipts_on_category_id"
@@ -333,11 +335,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.index ["status"], name: "index_receipts_on_status"
     t.index ["suggested_category_id"], name: "index_receipts_on_suggested_category_id"
     t.index ["transaction_id"], name: "index_receipts_on_transaction_id", unique: true
+    t.check_constraint "(adjustment_amount = 0::numeric) = (adjustment_kind IS NULL)", name: "receipts_adjustment_kind_with_amount"
+    t.check_constraint "adjustment_kind IS NULL OR (adjustment_kind::text = ANY (ARRAY['discount'::character varying, 'rounding'::character varying]::text[]))", name: "receipts_adjustment_kind_allowed"
+    t.check_constraint "adjustment_kind::text IS DISTINCT FROM 'discount'::text OR adjustment_amount < 0::numeric", name: "receipts_adjustment_discount_negative"
+    t.check_constraint "adjustment_kind::text IS DISTINCT FROM 'rounding'::text OR adjustment_amount >= '-0.10'::numeric AND adjustment_amount <= 0.10", name: "receipts_adjustment_rounding_range"
     t.check_constraint "card_last4::text ~ '^[0-9]{4}$'::text", name: "receipts_card_last4_format"
     t.check_constraint "currency::text ~ '^[A-Z]{3}$'::text", name: "receipts_currency_format"
     t.check_constraint "filled_from IS NULL OR filled_from::text = 'dps_xml'::text", name: "receipts_filled_from_allowed"
     t.check_constraint "ingest_id::text ~ '^rcpt_[0-9]{6,}$'::text", name: "receipts_ingest_id_format"
     t.check_constraint "kind::text = ANY (ARRAY['fiscal'::character varying, 'card_slip'::character varying]::text[])", name: "receipts_kind_allowed"
+    t.check_constraint "kind::text IS DISTINCT FROM 'card_slip'::text OR adjustment_amount = 0::numeric", name: "receipts_adjustment_not_on_slip"
     t.check_constraint "sha256::text ~ '^[0-9a-f]{64}$'::text", name: "receipts_sha256_format"
     t.check_constraint "status::text = ANY (ARRAY['uploaded'::character varying, 'processing'::character varying, 'extracted'::character varying, 'reviewed'::character varying, 'failed'::character varying]::text[])", name: "receipts_status_allowed"
     t.check_constraint "suggested_category_confidence >= 0::double precision AND suggested_category_confidence <= 1::double precision", name: "receipts_suggested_category_confidence_range"

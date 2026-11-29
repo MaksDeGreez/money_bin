@@ -18,7 +18,7 @@ module Api
           "merchant" => "Example Market",
           "issued_at" => "2026-10-03T18:40:00+03:00", "issued_on" => "2026-10-03", "total" => "1250.40", "currency" => "UAH",
           "transaction_id" => transactions(:market_split).id, "category" => nil, "suggested_category" => nil, "confidence" => nil,
-          "items_count" => 3
+          "adjustment_amount" => "0.00", "adjustment_kind" => nil, "items_count" => 3
         }, json["receipts"].find { |receipt| receipt["id"] == receipts(:market_receipt).id })
         assert_nil json["next_cursor"]
       end
@@ -53,6 +53,21 @@ module Api
         }, sandwich)
         assert_equal [ 1, 2, 3 ], json["items"].pluck("position")
         assert_equal "-2.50", json["items"].last["amount"]
+        assert_no_floats(json)
+      end
+
+      test "a receipt's adjustment is a decimal string with its kind, in the list and alone; items_total stays the items' sum" do
+        receipt = receipts(:corner_receipt)
+        receipt.update_columns(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+
+        api_get api_v1_receipt_path(receipt)
+        assert_api_conform(200)
+        assert_equal [ "152.47", "152.50", "-0.03", "rounding" ], json.values_at("total", "items_total", "adjustment_amount", "adjustment_kind")
+
+        api_get api_v1_receipts_path
+        assert_api_conform(200)
+        listed = json["receipts"].find { |row| row["id"] == receipt.id }
+        assert_equal [ "-0.03", "rounding" ], listed.values_at("adjustment_amount", "adjustment_kind")
         assert_no_floats(json)
       end
 

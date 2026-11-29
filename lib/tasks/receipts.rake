@@ -51,3 +51,19 @@ namespace :receipts do
     abort error.message
   end
 end
+
+# Turns rounding and discount lines ("Округлення", "Знижка") typed as items into the receipt's adjustment, in the
+# receipts and their manual ground truth (docs/domain.md, "Converting adjustment lines"). The work is done by
+# Receipts::ConvertAdjustmentLines; REPORT_DIR (outside git) gets the report file. Exit status 1 when a receipt
+# failed.
+namespace :receipts do
+  desc "Convert rounding and discount item lines into receipt adjustments; report in REPORT_DIR (DRY_RUN=1 rolls back)"
+  task :convert_adjustment_lines, [ :report_dir ] => :environment do |_task, args|
+    abort "Usage: bin/rails \"receipts:convert_adjustment_lines[REPORT_DIR]\" (DRY_RUN=1 for a dry run)" if args[:report_dir].blank?
+
+    report = Receipts::ConvertAdjustmentLines.call(args[:report_dir], dry_run: ENV["DRY_RUN"] == "1")
+    exit 1 if report.failed?
+  rescue Receipts::ConvertAdjustmentLines::Error => error
+    abort error.message
+  end
+end

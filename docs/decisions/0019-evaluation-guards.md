@@ -13,7 +13,8 @@ The evaluation harness (`docs/decisions/0014-evaluation-harness.md`) was built a
   segment rather than hidden in the average;
 - a receipt's total is its items plus a receipt-level adjustment: a kopeck rounding ("Округлення")
   or a discount on the whole receipt ("Знижка"). Ground-truth records carry it as an item line
-  with that name, and the app will soon carry it as a field of its own (document schema version 3).
+  with that name, and the app now carries it as a field of its own (document schema version 3,
+  `docs/decisions/0020-receipt-adjustment.md`; `receipts:convert_adjustment_lines` moves the old lines).
   Counted as an item, such a line charges a model for following the OCR prompt, which tells it not
   to list rounding lines; and the sum check, which asked the items to add up to the printed total,
   fails a model that read every item right;
