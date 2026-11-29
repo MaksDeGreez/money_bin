@@ -29,9 +29,10 @@ evaluation scores a combination exactly like a single method.
 The pre-fill rule: an item whose labels were chosen with one of the combined categorisers'
 suggestions on screen (the ground truth's `categories_prefilled_by` names a run's model or, for
 a run with `--memory`, the label memory; or is `source:unknown`) is neither fitted on nor counted
-in the agreement figures, and `run.json` reports how many; `run.json` also lists every combined
-categoriser (`categorisers`), so a scorer applies the same rule. The input runs must themselves be
-free of leakage (the runner's memory only knows earlier receipts).
+in the agreement figures, unless a person reviewed the labels after saving them
+(`categories_reviewed_at`: those count for every categoriser); `run.json` reports how many, and
+lists every combined categoriser (`categorisers`), so a scorer applies the same rule. The input
+runs must themselves be free of leakage (the runner's memory only knows earlier receipts).
 
 `run.json` adds `agreement`: over the usable labelled items, how often all runs give the same best
 category and how precise that shared category is (the auto-accept rule "all agree"), the combined
@@ -68,7 +69,7 @@ from evaluation.common import UsageError, inside_git_repository, read_jsonl, wri
 from evaluation.item_categories_run import (
     TASK,
     categoriser_entries,
-    prefilled_by_run,
+    labels_prefilled_by_run,
     read_ground_truth_counted,
     run_categorisers,
 )
@@ -446,11 +447,9 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     truth_by_key: dict[ItemKey, str] = {}
     excluded: set[ItemKey] = set()
     for receipt in receipts:
-        # The harness's rule (another spelling of the same model is that model), for every
-        # categoriser behind every input.
-        left_out = any(
-            prefilled_by_run(receipt.categories_prefilled_by, dict(one.summary)) for one in inputs
-        )
+        # The harness's rule (another spelling of the same model is that model; reviewed labels
+        # count for every categoriser), for every categoriser behind every input.
+        left_out = any(labels_prefilled_by_run(receipt, dict(one.summary)) for one in inputs)
         for item in receipt.items:
             if item.label is None:
                 continue

@@ -236,7 +236,8 @@ module ReceiptsHelper
   end
 
   # What replacing a manual record changes, in one sentence of counts (the confirmation of "Save as ground
-  # truth"): the header fields that differ, the items changed, added and removed, and the record's own fields.
+  # truth"): the header fields that differ, the items changed, added and removed, and the record's own fields;
+  # then whether the "categories reviewed" mark is cleared.
   def ground_truth_change_summary(result)
     diff = result.diff
     parts = []
@@ -248,7 +249,10 @@ module ReceiptsHelper
       .select { |_, count| count.positive? }
     parts << "#{items.values.sum == 1 ? '1 item' : "#{items.values.sum} items"} (#{items.map { |what, count| "#{count} #{what}" }.join(', ')})" if items.any?
     parts << result.meta_changes.map { |key| Receipts::SaveGroundTruth::META_FIELDS.fetch(key) }.join(", ") if result.meta_changes.any?
-    parts.any? ? "What changes: #{parts.join('; ')}." : "The document is the same; only its schema version changes."
+    summary = parts.any? ? "What changes: #{parts.join('; ')}." : "The document is the same; only its schema version changes."
+    return summary unless result.review_cleared?
+
+    "#{summary} A category changed, so the categories-reviewed mark is cleared."
   end
 
   # A document value for people: money and quantities as stored (decimal strings), a time in Kyiv time.

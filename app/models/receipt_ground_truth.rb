@@ -25,6 +25,12 @@
 #   categories of a manual record (`receipts.categoriser_model_name`, or CATEGORISER_UNKNOWN when suggestions
 #   were there and nothing recorded whose), nil when no item and no slip had a suggestion. The same rule:
 #   the record is not test ground truth for that categoriser (`categories_independent_of?`).
+# - `categories_reviewed_at`: when a person went over the categories of a manual record again after saving it
+#   and confirmed them as their own choice (`receipts:mark_categories_reviewed`, ReceiptGroundTruth::
+#   CategoriesReview). `categories_independent_of?` is then true for every categoriser, the one that
+#   suggested included, and the evaluation harness scores the categories the same way;
+#   `categories_prefilled_by` stays as it was, so what was on the form is still known. Only a manual
+#   record with categories can carry it, and a replacement that changes a category clears it.
 # - `source_sha256` and `source_format`: for an imported record, the SHA-256 of the file and the name of the
 #   format variant that read it. Never the file's path or content.
 # - `checked_at`, `check_outcome` (`matches` / `differs`), `check_note`: a person compared the record with the
@@ -73,6 +79,8 @@ class ReceiptGroundTruth < ApplicationRecord
   validate :prefilled_by_source_is_known
   validates :categories_prefilled_by, inclusion: { in: [ CATEGORISER_UNKNOWN ], message: "is not a known source" },
     if: -> { categories_prefilled_by&.start_with?("source:") }
+  validates :categories_reviewed_at, absence: { message: "is only for a person's record with categories" },
+    unless: -> { manual? && categories_known? }
   validates :check_outcome, presence: true, if: -> { checked_at.present? }
   validates :checked_at, presence: true, if: -> { check_outcome.present? || check_note.present? }
   validate :document_has_the_shape
@@ -109,6 +117,10 @@ class ReceiptGroundTruth < ApplicationRecord
     checked_at.present?
   end
 
+  def categories_reviewed?
+    categories_reviewed_at.present?
+  end
+
   # `:model`, `:hand` or `:dps_xml` for a manual record (what filled the form); nil for an imported one.
   def prefill_kind
     case prefilled_by
@@ -141,8 +153,11 @@ class ReceiptGroundTruth < ApplicationRecord
   end
 
   # False when the categoriser `model_name` suggested categories on the form this record's categories were
-  # chosen on (or when it is not known which categoriser did).
+  # chosen on (or when it is not known which categoriser did), unless a person reviewed the categories since:
+  # then they are the person's, whatever was on the form.
   def categories_independent_of?(model_name)
+    return true if categories_reviewed?
+
     categories_prefilled_by.nil? || (categories_prefilled_by != CATEGORISER_UNKNOWN && categories_prefilled_by != model_name.to_s.strip)
   end
 

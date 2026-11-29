@@ -118,6 +118,16 @@ class ReceiptLabellingTest < ActionDispatch::IntegrationTest
     assert_equal "Corner Shop Ltd", manual_record.reload.document["merchant"]
   end
 
+  test "the page says when a record's categories were reviewed" do
+    patch receipt_path(corner), params: { intent: "ground_truth", receipt: review_params(corner) }
+    get receipt_path(corner)
+    assert_select "#ground-truth", text: /Categories reviewed/, count: 0
+
+    manual_record.update_columns(categories_reviewed_at: Time.utc(2026, 11, 20, 7, 30))
+    get receipt_path(corner)
+    assert_select "#ground-truth p", text: /Categories reviewed\s+2026-11-20 09:30\./
+  end
+
   # --- A tax-service record ---------------------------------------------------------------------------------
 
   test "a tax-service record can fill the form: the page carries its values in the form's formats" do

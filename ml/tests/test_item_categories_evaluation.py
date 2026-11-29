@@ -503,3 +503,48 @@ def test_labels_the_model_pre_filled_are_not_fitted_on(
             item_categories_calibrate.run(args, io.StringIO())
     else:
         assert item_categories_calibrate.run(args, io.StringIO())["items"] == items
+
+
+def test_reviewed_labels_are_fitted_on_whoever_pre_filled_them(tmp_path: Path) -> None:
+    rows = [("rcpt_000001", n + 1, "groceries/groceries", 0.5 + n / 100) for n in range(40)]
+    run_dir = make_run(tmp_path, rows)
+    items = [item(f"item {n}", "groceries/groceries") for n in range(40)]
+    line = gt_line(
+        "rcpt_000001",
+        items,
+        categories_prefilled_by="example/model",  # the run's own model
+        categories_reviewed_at="2026-11-20T09:30:00+02:00",
+    )
+    truth = tmp_path / "gt.jsonl"
+    truth.write_text(json.dumps(line) + "\n")
+    args = calibrate_args(run_dir, truth, tmp_path / "models", "--min-items", "1")
+    assert item_categories_calibrate.run(args, io.StringIO())["items"] == 40
+
+
+def test_the_shared_reader_carries_the_reviewed_mark(tmp_path: Path) -> None:
+    labelled = [item("tea", "groceries/groceries")]
+    lines = [
+        gt_line("rcpt_000001", labelled, categories_prefilled_by="m", categories_reviewed_at="t"),
+        gt_line("rcpt_000002", labelled, categories_prefilled_by="m"),
+        gt_line("rcpt_000003", labelled, categories_prefilled_by="m", categories_reviewed_at=None),
+        # Without categories the mark means nothing (the app never sets it there).
+        gt_line(
+            "rcpt_000004",
+            [item("tea", None)],
+            categories_known=False,
+            categories_reviewed_at="t",
+        ),
+    ]
+    path = tmp_path / "gt.jsonl"
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    receipts = {r.ingest_id: r for r in item_categories_run.read_ground_truth(path)}
+    assert [receipts[f"rcpt_00000{n}"].categories_reviewed for n in range(1, 5)] == [
+        True,
+        False,
+        False,
+        False,
+    ]
+    summary = {"model_name": "m"}
+    assert not item_categories_run.labels_prefilled_by_run(receipts["rcpt_000001"], summary)
+    assert item_categories_run.labels_prefilled_by_run(receipts["rcpt_000002"], summary)
+    assert receipts["rcpt_000001"].categories_prefilled_by == "m", "what was on the form stays"

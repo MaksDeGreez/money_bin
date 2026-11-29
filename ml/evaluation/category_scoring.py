@@ -65,7 +65,7 @@ from evaluation.bootstrap import interval, rng_for
 from evaluation.common import COST_PER_1000_PLACES, COST_PER_RECEIPT_PLACES, timing_summary
 from evaluation.guards import split_items
 from evaluation.inputs import KNOWN_CATEGORY_SOURCES, ReceiptInfo, Run, seconds_value
-from evaluation.truth import GroundTruth
+from evaluation.truth import GroundTruth, admitted_by_review
 
 SLUG = re.compile(r"\A[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 NONE_LABEL = "_none"
@@ -171,6 +171,8 @@ def build_rows(
             counts["receipts_without_category_truth"] += 1
             continue
         counts["receipts"] += 1
+        counts["receipts_reviewed" if record.categories_reviewed else "receipts_not_reviewed"] += 1
+        counts["receipts_admitted_by_review"] += admitted_by_review(record, run)
         scored.add(receipt_id)
         if record.document.get("kind") == "card_slip":
             label = record.document.get("category_slug")
@@ -198,6 +200,9 @@ def build_rows(
     counts["unmatched_lines"] = sum(1 for key in lines if key not in used and key[0] in scored)
     keys = (
         "receipts",
+        "receipts_reviewed",
+        "receipts_not_reviewed",
+        "receipts_admitted_by_review",
         "receipts_not_in_receipt_set",
         "receipts_excluded_listed",
         "receipts_excluded_prefilled",

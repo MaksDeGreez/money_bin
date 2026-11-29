@@ -23,7 +23,11 @@ purpose in that run and is counted as left out (`excluded_prefilled_*`, with the
 source is not tried, since the person's record is the receipt's last. `source:hand` and
 `source:dps_xml` count for every model; `source:unknown-model`, an unknown `source:` value or a name
 that cannot be identified leaves the record out of every run. Categories: `categories_prefilled_by`
-against an item-category run, `source:unknown` left out of every one. Which names are the same
+against an item-category run, `source:unknown` left out of every one, unless a person reviewed the
+record's categories after saving them (`categories_reviewed`): then they count for every
+categoriser, whatever `categories_prefilled_by` says. The review was not blind (the stored category
+was visible), a threat to validity the counts `categories_reviewed` / `categories_not_reviewed`
+make visible. Items, merchant and kind keep the rule for the same record. Which names are the same
 model is decided in one place, `evaluation.models`. The rule does not look at the record's source,
 so no source can slip past it. The QR fields are independent of every model and are never left out.
 
@@ -42,20 +46,35 @@ from evaluation.models import prefill_exclusion
 
 
 def prefill_reason(record: GroundTruthRecord, run: Run, *, categories: bool) -> str | None:
-    """Why `record` is left out of `run` by the pre-fill rule (`same_model`, `unknown`), or None."""
+    """Why `record` is left out of `run` by the pre-fill rule (`same_model`, `unknown`), or None.
+    A record whose categories a person reviewed is never left out for its categories."""
     if categories:
-        # A combined run is every categoriser it combines: left out when any of them pre-filled.
-        reasons = [
-            prefill_exclusion(
-                record.categories_prefilled_by, None, names, unknown_marker="source:unknown"
-            )
-            for names in run.categoriser_names()
-        ]
-        if "same_model" in reasons:
-            return "same_model"
-        return "unknown" if "unknown" in reasons else None
+        return None if record.categories_reviewed else category_prefill_reason(record, run)
     names = (run.model_name, run.model_version)
     return prefill_exclusion(record.prefilled_by, record.prefilled_model_version, names)
+
+
+def category_prefill_reason(record: GroundTruthRecord, run: Run) -> str | None:
+    """The pre-fill rule on a record's categories with the review left aside: why `run` would
+    leave the record out had nobody reviewed it. `prefill_reason` applies the review; this also
+    tells which reviewed records are scored only because of it (`admitted_by_review`)."""
+    # A combined run is every categoriser it combines: left out when any of them pre-filled.
+    reasons = [
+        prefill_exclusion(
+            record.categories_prefilled_by, None, names, unknown_marker="source:unknown"
+        )
+        for names in run.categoriser_names()
+    ]
+    if "same_model" in reasons:
+        return "same_model"
+    return "unknown" if "unknown" in reasons else None
+
+
+def admitted_by_review(record: GroundTruthRecord, run: Run) -> bool:
+    """Whether `record`'s categories count for `run` only because a person reviewed them: without
+    the review the pre-fill rule would have left the record out. These are the receipts on which
+    a lean towards the run's own suggestions can have survived the (not blind) review."""
+    return record.categories_reviewed and category_prefill_reason(record, run) is not None
 
 
 def exclusion_reason(record: GroundTruthRecord) -> str | None:
@@ -91,6 +110,9 @@ class GroundTruth:
                 self.counts["excluded_listed"] += 1
                 continue
             self.counts[f"source_{record.source}"] += 1
+            if record.source == "manual" and record.categories_known:
+                reviewed = "reviewed" if record.categories_reviewed else "not_reviewed"
+                self.counts[f"categories_{reviewed}"] += 1
             reason = exclusion_reason(record)
             if reason:
                 self.counts[f"excluded_{reason}"] += 1
@@ -123,6 +145,8 @@ class GroundTruth:
             "unchecked",
             "not_in_receipt_set",
             "excluded_listed",
+            "categories_reviewed",
+            "categories_not_reviewed",
         )
         return {key: int(self.counts.get(key, 0)) for key in keys}
 

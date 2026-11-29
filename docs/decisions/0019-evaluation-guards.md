@@ -139,10 +139,43 @@ OCR runs are not affected by either digest: they do not point into the export an
 The consequence is a working rule: the category runs are made after both the export and the
 exclusion list are final, and a later correction to either means new category runs.
 
+### Reviewed categories count for every categoriser
+
+The pre-fill rule leaves a person's categories out of the test set of the categoriser whose
+suggestions were on the form, because a person tends to keep a suggestion that looks right. Labels
+chosen with suggestions on screen are therefore left out of exactly the categorisers whose
+suggestions they were, the ones the evaluation most needs to score. Before the first full run the owner went over the categories of the
+labelled receipts again, with the photos, and confirmed them as their own choice; the app records
+that review per record (`categories_reviewed_at`, set by `receipts:mark_categories_reviewed` from a
+list of the receipts that were *not* reviewed; ADR 0010 says how the mark is kept and cleared).
+
+The harness treats a reviewed record's categories as independent of every categoriser, whatever
+`categories_prefilled_by` says (`source:unknown` included), in `truth.prefill_reason` and in the
+category runner's shared reader, so `combine` and `calibrate` follow. It applies to categories only:
+the items, merchant and kind of the same record were not reviewed again and keep the rule.
+
+What it costs: the review was not blind. The stored category, chosen with the suggestions on screen,
+was visible while the owner reviewed it, so the reviewer may have leaned towards it, and part of
+the pre-fill bias may survive in the reviewed records. The harness does not hide this: `index.json`
+counts the reviewed and not-reviewed records (`categories_reviewed`, `categories_not_reviewed`),
+and every category run its scored receipts both ways (`receipts_reviewed`, `receipts_not_reviewed`)
+and, among the reviewed ones, those it scores only because of the review
+(`receipts_admitted_by_review`: the pre-fill rule would have left them out of this very run; a
+reviewed record another categoriser pre-filled was independent of the run already). All three are in
+the `item_categories` table, so the write-up can name the threat and say on how many of a run's
+scored receipts it bears. `categories_prefilled_by` stays in the export, so a stricter reading
+(reviewed records left out for their categoriser all the same) can still be computed from it.
+
+Rejected: a blind re-labelling pass (the categories chosen again from the photo with the stored ones
+and the suggestions hidden, then compared): the stronger evidence, but it means labelling every
+receipt a second time, and there was no time for it before the evaluation run.
+
+The new counts move the result files' structure to `RESULTS_VERSION` 4.
+
 ## Consequences
 
-- The results files carry `results_version` 3; a reader of an older folder can tell it was made
-  without the guards.
+- The results files carry `results_version` 3 for the guards and 4 with the reviewed-categories
+  counts; a reader of an older folder can tell it was made without them.
 - A list file with a mistake stops the evaluation instead of quietly changing what is scored.
 - Category runs made before the final export or the final exclusion list cannot be scored and have
   to be made again; this is intended.

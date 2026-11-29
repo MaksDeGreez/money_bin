@@ -18,6 +18,11 @@ module Receipts
   #   of the stored record and of the new snapshot, so a record that changed in between, or a form changed
   #   again after the question, asks again. Saving what the record already says writes nothing (`:unchanged`).
   # - Replacing clears a person's check of the old version: it was about other content.
+  # - Replacing keeps the "categories reviewed" mark (`categories_reviewed_at`) unless a category changed on a
+  #   real item (ReceiptGroundTruth::CategoriesReview); the question says when it will be cleared
+  #   (`result.review_cleared?`), and the token covers the stored mark, so a mark set in between asks again.
+  #   With the mark kept, a stored `categories_prefilled_by` is kept too when the new snapshot has none (the
+  #   item that carried the suggestion was removed): the kept categories were chosen with it on the form.
   # - It never writes the receipt, its items, a transaction or anything OCR owns.
   class SaveGroundTruth
     META_FIELDS = {
@@ -26,9 +31,10 @@ module Receipts
       "categories_prefilled_by" => "categories pre-filled by"
     }.freeze
 
-    Result = Data.define(:status, :record, :diff, :meta_changes, :token) do
+    Result = Data.define(:status, :record, :diff, :meta_changes, :token, :review_cleared) do
       def confirm? = status == :confirm
       def written? = %i[created replaced].include?(status)
+      def review_cleared? = review_cleared
       def change_count = (diff ? diff.fields.size : 0) + meta_changes.size
     end
 
@@ -46,32 +52,51 @@ module Receipts
       record = ReceiptGroundTruth.lock.find_by(receipt_id: @receipt.id, source: :manual)
       if record.nil?
         record = ReceiptGroundTruth.create!(receipt_id: @receipt.id, source: :manual, **attributes)
-        return Result.new(status: :created, record:, diff: nil, meta_changes: [], token: nil)
+        return Result.new(status: :created, record:, diff: nil, meta_changes: [], token: nil, review_cleared: false)
       end
 
       diff = ReceiptGroundTruth::Diff.new(record.current_document, attributes[:document])
+      attributes[:categories_reviewed_at] = kept_review(record, attributes)
+      # The kept categories were chosen with that categoriser's suggestions on the form, even when the item
+      # that carried them is gone now.
+      if attributes[:categories_reviewed_at] && attributes[:categories_prefilled_by].nil?
+        attributes[:categories_prefilled_by] = record.categories_prefilled_by
+      end
+      review_cleared = record.categories_reviewed? && attributes[:categories_reviewed_at].nil?
       meta_changes = META_FIELDS.keys.reject { |key| record.public_send(key) == attributes[key.to_sym] }
       changed = diff.any? || meta_changes.any? || record.schema_version != attributes[:schema_version]
-      return Result.new(status: :unchanged, record:, diff:, meta_changes:, token: nil) unless changed
+      return Result.new(status: :unchanged, record:, diff:, meta_changes:, token: nil, review_cleared: false) unless changed
 
       token = self.class.token(record, attributes)
       unless ActiveSupport::SecurityUtils.secure_compare(@confirm, token)
-        return Result.new(status: :confirm, record:, diff:, meta_changes:, token:)
+        return Result.new(status: :confirm, record:, diff:, meta_changes:, token:, review_cleared:)
       end
 
       record.update!(**attributes, checked_at: nil, check_outcome: nil, check_note: nil)
-      Result.new(status: :replaced, record:, diff:, meta_changes:, token: nil)
+      Result.new(status: :replaced, record:, diff:, meta_changes:, token: nil, review_cleared:)
     end
 
-    # The digest of the stored record and the new snapshot, keys sorted so the database's own key order of a
-    # jsonb document does not matter.
+    # The digest of the stored record (its "categories reviewed" mark included: the task sets it without
+    # touching `updated_at`) and the new snapshot, keys sorted so the database's own key order of a jsonb
+    # document does not matter.
     def self.token(record, attributes)
-      payload = [ record.id, record.updated_at.utc.iso8601(6), record.schema_version, record.document,
-                  attributes.transform_keys(&:to_s) ]
+      moment = ->(time) { time&.utc&.iso8601(6) }
+      new_attributes = attributes.merge(categories_reviewed_at: moment.(attributes[:categories_reviewed_at])).transform_keys(&:to_s)
+      payload = [ record.id, record.updated_at.utc.iso8601(6), moment.(record.categories_reviewed_at), record.schema_version,
+                  record.document, new_attributes ]
       Digest::SHA256.hexdigest(JSON.generate(ReceiptGroundTruth.canonical(payload)))
     end
 
     private
+      # The stored mark when no category changed on a real item, else nil.
+      def kept_review(record, attributes)
+        return nil unless record.categories_reviewed? && record.categories_known?
+
+        kept = ReceiptGroundTruth::CategoriesReview.kept?(record.current_document, attributes[:document],
+          categories_known: attributes[:categories_known])
+        record.categories_reviewed_at if kept
+      end
+
       def snapshot_attributes
         categories_known = ReceiptGroundTruth::Snapshot.categories_complete?(@receipt)
         prefill = ReceiptGroundTruth::Prefill.of(@receipt)

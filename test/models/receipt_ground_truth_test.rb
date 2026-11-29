@@ -279,6 +279,77 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
     assert_constraint("receipt_ground_truths_imported_fields") { dps.update_all(schema_version: 2, categories_known: true) }
   end
 
+  # --- Categories reviewed ----------------------------------------------------------------------------------
+
+  test "only a person's record with categories can be marked as reviewed, in the model and in the database" do
+    assert manual(categories_reviewed_at: Time.current).valid?
+    assert_not_empty manual(categories_known: false, document: v2_document(items: [ v2_item(category_slug: nil) ]),
+      categories_reviewed_at: Time.current).tap(&:validate).errors[:categories_reviewed_at]
+    assert_not_empty build(categories_reviewed_at: Time.current).tap(&:validate).errors[:categories_reviewed_at]
+
+    record = manual(receipt: receipts(:failed_receipt))
+    record.save!
+    write = ->(attributes) { ReceiptGroundTruth.where(id: record.id).update_all(attributes) }
+    write.(categories_reviewed_at: Time.current)
+    assert record.reload.categories_reviewed?
+    assert_constraint("receipt_ground_truths_categories_reviewed_manual") do
+      write.(categories_known: false, categories_reviewed_at: Time.current, document: v2_document(items: [ v2_item(category_slug: nil) ]))
+    end
+    dps = ReceiptGroundTruth.where(id: receipt_ground_truths(:market_dps).id)
+    assert_constraint("receipt_ground_truths_categories_reviewed_manual") { dps.update_all(categories_reviewed_at: Time.current) }
+  end
+
+  test "a reviewed record is test ground truth for every categoriser; what pre-filled it stays recorded" do
+    record = manual(categories_prefilled_by: "tfidf-v1", categories_reviewed_at: Time.current)
+    assert record.categories_independent_of?("tfidf-v1")
+    assert manual(categories_prefilled_by: ReceiptGroundTruth::CATEGORISER_UNKNOWN, categories_reviewed_at: Time.current)
+      .categories_independent_of?("tfidf-v1")
+    assert_equal "tfidf-v1", record.categories_prefilled_by
+    assert_not record.independent_of?("stub-ocr"), "the OCR pre-fill rule is not changed by it"
+  end
+
+  test "the mark survives anything but a category changed on a real item" do
+    review = ReceiptGroundTruth::CategoriesReview
+    bread = v2_item(name: "Invented bread")
+    milk = v2_item(name: "Invented milk", category_slug: "groceries/groceries")
+    rounding = v2_item(name: "Округлення", amount: "-0.01", category_slug: "groceries/groceries")
+    discount = v2_item(name: "Знижка", amount: "-5.00", category_slug: "eating-out/cafes-bars-restaurants")
+    stored = v2_document(items: [ bread, milk, rounding, discount ])
+    kept = ->(items, categories_known: true, **header) { review.kept?(stored, v2_document(items:, **header), categories_known:) }
+
+    assert kept.([ bread, milk, rounding, discount ]), "the same"
+    assert kept.([ milk, bread, rounding, discount ]), "another order"
+    assert kept.([ bread ]), "an item removed"
+    assert kept.([ bread, milk ]), "the adjustment lines removed"
+    assert kept.([ bread, milk, rounding.merge("category_slug" => "eating-out/takeaway-fast-food") ]), "an adjustment line's category"
+    assert kept.([ bread.merge("amount" => "99.00", "quantity" => "3.000"), milk ]), "amounts"
+    assert kept.([ bread, milk ], merchant: "Another", total: "1.00"), "header fields"
+
+    assert_not kept.([ bread, milk.merge("category_slug" => "eating-out/takeaway-fast-food") ]), "another category"
+    assert_not kept.([ bread, milk, v2_item(name: "Invented tea") ]), "a new item with a category"
+    assert_not kept.([ bread, milk, milk ]), "a second line of the same item"
+    assert_not kept.([ bread, milk.merge("name" => "Invented milk 1 l") ]), "a renamed item is a new item"
+    assert_not kept.([ bread, v2_item(name: "округлення") ]), "only the exact adjustment names are left aside"
+    assert_not kept.([ bread.merge("category_slug" => nil) ], categories_known: false), "categories no longer known"
+
+    # An accepted limit: lines with the same name are told apart by nothing but their categories, so swapping
+    # the categories of two such lines keeps the mark (pairing them by amount would let an amount correction
+    # clear it).
+    tea = v2_item(name: "Invented tea", amount: "10.00")
+    twin = v2_item(name: "Invented tea", amount: "20.00", category_slug: "eating-out/cafes-bars-restaurants")
+    twins = v2_document(items: [ tea, twin ])
+    swapped = v2_document(items: [ tea.merge("category_slug" => twin["category_slug"]), twin.merge("category_slug" => tea["category_slug"]) ])
+    assert review.kept?(twins, swapped, categories_known: true), "same-named lines with their categories swapped"
+    assert_not review.kept?(twins, v2_document(items: [ tea, tea ]), categories_known: true), "but a category taken away is not"
+    assert_not review.kept?(stored, v2_document(items: [ bread.merge("category_slug" => "eating-out/cafes-bars-restaurants") ]),
+      categories_known: true), "a category moved to another group has a new slug"
+
+    slip = v2_document(kind: "card_slip", category_slug: "groceries/groceries", items: [])
+    assert review.kept?(slip, slip.merge("total" => "2.00"), categories_known: true)
+    assert_not review.kept?(slip, slip.merge("category_slug" => "eating-out/cafes-bars-restaurants"), categories_known: true)
+    assert_not review.kept?(slip, slip.merge("kind" => "fiscal", "category_slug" => nil, "items" => [ bread ]), categories_known: true)
+  end
+
   test "decimal_string writes exact places and never rounds" do
     document = ReceiptGroundTruth::Document
     assert_equal "12.50", document.decimal_string(BigDecimal("12.5"), 2)

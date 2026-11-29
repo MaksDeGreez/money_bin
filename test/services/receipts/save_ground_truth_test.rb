@@ -321,6 +321,174 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     assert_not record.reload.checked?
   end
 
+  # --- The categories-reviewed mark ---------------------------------------------------------------------------
+
+  REVIEWED_AT = Time.zone.parse("2026-11-20 09:30:00")
+
+  # Saves the record, then marks its categories as reviewed as the task does (the flag column only).
+  def label_reviewed(params = categorised_form)
+    assert label(params).first
+    record.update_columns(categories_reviewed_at: REVIEWED_AT)
+    record
+  end
+
+  # Asks, checks the question, confirms; returns the question's result.
+  def replace(params)
+    saved, review = label(params)
+    assert_not saved
+    assert review.confirmation_needed?
+    question = review.ground_truth
+    assert label(params.merge(replace_ground_truth: question.token)).first
+    question
+  end
+
+  def rows(params)
+    params[:items_attributes]
+  end
+
+  test "a header correction keeps the mark" do
+    label_reviewed
+    question = replace(categorised_form(merchant_name: "Corner Shop Ltd", total: "150.00"))
+    assert_not question.review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+    assert_equal "Corner Shop Ltd", record.document["merchant"]
+  end
+
+  test "an amount corrected and an item removed keep the mark" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["0"] = rows(params)["0"].merge(amount: "61.00")
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+    assert_not replace(params).review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+    assert_equal 2, record.items.size
+  end
+
+  test "an adjustment line removed keeps the mark" do
+    @deposit.update!(name: "Округлення")
+    label_reviewed
+    params = categorised_form
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+    assert_not replace(params).review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+  end
+
+  test "another category on an item clears the mark, and the question says so" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["0"] = rows(params)["0"].merge(category_id: categories(:cafes).id.to_s)
+    saved, review = label(params)
+    assert_not saved
+    assert review.ground_truth.review_cleared?
+    assert_match(/A category changed, so the categories-reviewed mark is cleared\./,
+      ApplicationController.helpers.ground_truth_change_summary(review.ground_truth))
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at, "nothing is written while it asks"
+
+    assert label(params.merge(replace_ground_truth: review.ground_truth.token)).first
+    assert_nil record.reload.categories_reviewed_at
+    assert_equal ReceiptGroundTruth::CATEGORISER_UNKNOWN, record.categories_prefilled_by, "what pre-filled the form stays"
+  end
+
+  test "a renamed item is a new item and clears the mark" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["1"] = rows(params)["1"].merge(name: "Sandwich with cheese")
+    assert replace(params).review_cleared?
+    assert_nil record.reload.categories_reviewed_at
+  end
+
+  test "a new item with a category clears the mark" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["3"] = { name: "Invented gum", amount: "10.00", discount: "0", category_id: categories(:groceries).id.to_s }
+    assert replace(params).review_cleared?
+    assert_nil record.reload.categories_reviewed_at
+  end
+
+  test "saving without categories clears the mark" do
+    label_reviewed
+    params = form(without_categories: "1")
+    rows(params)["1"] = rows(params)["1"].merge(category_id: "")
+    assert replace(params).review_cleared?
+    assert_not record.reload.categories_known
+    assert_nil record.categories_reviewed_at
+  end
+
+  test "an adjustment line added keeps the mark" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["3"] = { name: "Округлення", amount: "-0.01", discount: "0", category_id: categories(:groceries).id.to_s }
+    assert_not replace(params).review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+    assert_equal 4, record.items.size
+  end
+
+  test "a kind change clears the mark: the slip's own category is new" do
+    label_reviewed
+    params = categorised_form(kind: "card_slip", category_id: categories(:cafes).id.to_s)
+    params[:items_attributes] = rows(params).transform_values { |row| row.merge(_destroy: "1") }
+    assert replace(params).review_cleared?
+    assert_equal "card_slip", record.reload.document["kind"]
+    assert_nil record.categories_reviewed_at
+  end
+
+  test "with the mark kept, the categoriser stays recorded when the item that carried its suggestion is removed" do
+    ReceiptItem.where(receipt_id: @receipt.id).update_all(suggested_category_id: nil, confidence: nil, suggested_by: nil)
+    @deposit.update_columns(suggested_category_id: categories(:groceries).id, confidence: 0.9, suggested_by: "model")
+    @receipt.update_columns(categoriser_model_name: "invented-categoriser")
+    label_reviewed
+    assert_equal "invented-categoriser", record.categories_prefilled_by
+    params = categorised_form
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+
+    saved, review = label(params)
+    assert_not saved
+    assert_not_includes review.ground_truth.meta_changes, "categories_prefilled_by", "the question does not offer to drop it"
+    assert label(params.merge(replace_ground_truth: review.ground_truth.token)).first
+    assert_equal [ REVIEWED_AT, "invented-categoriser" ], [ record.reload.categories_reviewed_at, record.categories_prefilled_by ]
+  end
+
+  test "without the mark, removing the item that carried the suggestion drops the categoriser as before" do
+    ReceiptItem.where(receipt_id: @receipt.id).update_all(suggested_category_id: nil, confidence: nil, suggested_by: nil)
+    @deposit.update_columns(suggested_category_id: categories(:groceries).id, confidence: 0.9, suggested_by: "model")
+    @receipt.update_columns(categoriser_model_name: "invented-categoriser")
+    assert label.first
+    params = categorised_form
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+    assert_includes replace(params).meta_changes, "categories_prefilled_by"
+    assert_nil record.reload.categories_prefilled_by
+  end
+
+  test "a summary without a cleared mark says nothing of it" do
+    label_reviewed
+    saved, review = label(categorised_form(merchant_name: "Other"))
+    assert_not saved
+    assert_no_match(/reviewed/, ApplicationController.helpers.ground_truth_change_summary(review.ground_truth))
+  end
+
+  test "the confirmation covers the mark: a mark set after the question asks again" do
+    assert label.first
+    params = categorised_form
+    rows(params)["0"] = rows(params)["0"].merge(category_id: categories(:cafes).id.to_s)
+    saved, review = label(params)
+    assert_not saved
+    assert_not review.ground_truth.review_cleared?, "no mark yet, nothing to clear"
+    record.update_columns(categories_reviewed_at: REVIEWED_AT)
+
+    saved, review = label(params.merge(replace_ground_truth: review.ground_truth.token))
+    assert_not saved, "the person was not told the mark would be cleared"
+    assert review.ground_truth.review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+  end
+
+  test "saving what the record already says keeps the mark" do
+    label_reviewed
+    saved, review = label
+    assert saved
+    assert_equal :unchanged, review.ground_truth.status
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+  end
+
   # --- prefilled_by -------------------------------------------------------------------------------------------
 
   test "a receipt OCR read is pre-filled by its model, version and prompt version" do

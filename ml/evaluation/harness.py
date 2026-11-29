@@ -296,6 +296,8 @@ def check_report(
                 f"{run.run_id}: item_categories, {len(run.records)} lines, "
                 f"{counts['receipts']} receipts with category truth, "
                 f"{counts['receipts_excluded_prefilled']} left out (pre-fill), "
+                f"{counts['receipts_reviewed']} reviewed, "
+                f"{counts['receipts_not_reviewed']} not reviewed, "
                 f"{counts['receipts_excluded_listed']} on the exclusion list",
                 file=out,
             )
@@ -325,7 +327,10 @@ def print_run(result: dict[str, Any], out: TextIO) -> None:
             f"{run['run_id']}: {head['items']} items; macro-F1 {_share(head['macro_f1'])}, "
             f"accuracy {_share(head['accuracy'])}; left out by the pre-fill rule: "
             f"{counts['receipts_excluded_prefilled']} receipt(s) "
-            f"({counts['receipts_excluded_prefilled_unknown']} for an unknown categoriser)",
+            f"({counts['receipts_excluded_prefilled_unknown']} for an unknown categoriser); "
+            f"scored receipts reviewed {counts['receipts_reviewed']} "
+            f"({counts['receipts_admitted_by_review']} scored only because of the review), "
+            f"not reviewed {counts['receipts_not_reviewed']}",
             file=out,
         )
 
@@ -359,6 +364,13 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any] | 
         file=out,
     )
     print(lists.describe(), file=out)
+    summary = truth.summary()
+    print(
+        f"manual records with categories: {summary['categories_reviewed']} reviewed, "
+        f"{summary['categories_not_reviewed']} not reviewed (a reviewed record's categories "
+        "count for every categoriser)",
+        file=out,
+    )
     if args.check:
         check_report(runs, receipts, truth, out)
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -243,10 +243,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
     t.string "prefilled_model_version"
     t.string "prefilled_prompt_version"
     t.string "categories_prefilled_by"
+    t.timestamptz "categories_reviewed_at"
     t.index ["receipt_id", "source"], name: "index_receipt_ground_truths_on_receipt_id_and_source", unique: true
     t.index ["source"], name: "index_receipt_ground_truths_on_source"
     t.check_constraint "(checked_at IS NULL) = (check_outcome IS NULL) AND (check_note IS NULL OR checked_at IS NOT NULL)", name: "receipt_ground_truths_check_consistent"
     t.check_constraint "categories_known OR NOT jsonb_path_exists(document, '$.\"items\"[*].\"category_slug\"?(@ != null)'::jsonpath) AND NOT jsonb_path_exists(document, '$.\"category_slug\"?(@ != null)'::jsonpath)", name: "receipt_ground_truths_unknown_categories_null"
+    t.check_constraint "categories_reviewed_at IS NULL OR source::text = 'manual'::text AND categories_known", name: "receipt_ground_truths_categories_reviewed_manual"
     t.check_constraint "check_outcome::text = ANY (ARRAY['matches'::character varying, 'differs'::character varying]::text[])", name: "receipt_ground_truths_check_outcome_allowed"
     t.check_constraint "items_known OR (document -> 'items'::text) = '[]'::jsonb", name: "receipt_ground_truths_unknown_items_empty"
     t.check_constraint "jsonb_typeof(document) = 'object'::text AND document ? 'items'::text AND jsonb_typeof(document -> 'items'::text) = 'array'::text", name: "receipt_ground_truths_document_shape"

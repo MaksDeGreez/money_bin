@@ -135,6 +135,9 @@ class GroundTruthRecord:
     categories_known: bool
     schema_version: int
     document: dict[str, Any]
+    # A person reviewed the categories after saving them (`categories_reviewed_at`): they are the
+    # person's own, whatever suggestions were on the form. False for a line without the key.
+    categories_reviewed: bool = False
 
     @property
     def items(self) -> list[dict[str, Any]]:
@@ -370,6 +373,7 @@ def read_ground_truth(folder: Path | None) -> tuple[list[GroundTruthRecord], dic
                 categories_known=_categories_known(line),
                 schema_version=version,
                 document=document,
+                categories_reviewed=_optional_text(line.get("categories_reviewed_at")) is not None,
             )
         )
     return records, counts
