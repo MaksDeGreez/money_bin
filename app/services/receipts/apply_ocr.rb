@@ -14,6 +14,8 @@ module Receipts
   #   receipt part. A null in the answer stores nil.
   # - `kind` (`fiscal` or `card_slip`) and `card_last4` (four digits) are stored when the answer carries a
   #   valid value; anything else, a missing key included, stores nil.
+  # - The adjustment (a discount or a rounding a person entered) is reset to none: it belonged to the items the
+  #   answer replaces. The OCR answer has no adjustment of its own.
   # - What the OCR does not own is never touched: the QR ground truth (`qr_*`, `qr_payload`), `ingest_id`,
   #   `batch`, `incomplete` and the photos.
   # - The items are replaced by the returned ones. An item's position is its place in the answer, counting
@@ -83,6 +85,7 @@ module Receipts
           receipt_number: text(data["receipt_number"]), issued_at: time(data["issued_at"]),
           total: decimal(data["total"]), currency: text(data["currency"]),
           kind: kind(data["kind"]), card_last4: card_last4(data["card_last4"]),
+          adjustment_amount: 0, adjustment_kind: nil,
           # Always writes the row, so lock_version moves even when the receipt's own fields came out the same:
           # the items are replaced (new ids), and a review form rendered before must not save over them.
           updated_at: Time.current
