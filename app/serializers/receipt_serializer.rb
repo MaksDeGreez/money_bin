@@ -8,6 +8,10 @@
 # booked as one line); they are null on any other receipt, also when a receipt that stopped being a slip
 # still holds its old suggestion (Receipts::Review clears the category, not the suggestion). The
 # associations are preloaded by ReceiptsQuery.
+#
+# `adjustment_amount` and `adjustment_kind` are the receipt's own discount or rounding (Receipt#adjustment):
+# "0.00" and null when there is none. `items_total` stays the sum of the items; the total is items_total +
+# adjustment_amount when everything was read.
 module ReceiptSerializer
   module_function
 
@@ -41,7 +45,9 @@ module ReceiptSerializer
       transaction_id: receipt.transaction_id,
       category: slip ? CategorySerializer.reference(receipt.category) : nil,
       suggested_category: slip ? CategorySerializer.reference(receipt.suggested_category) : nil,
-      confidence: slip && receipt.suggested_category_id ? receipt.suggested_category_confidence : nil
+      confidence: slip && receipt.suggested_category_id ? receipt.suggested_category_confidence : nil,
+      adjustment_amount: JsonFormat.money(receipt.adjustment),
+      adjustment_kind: receipt.adjustment_kind
     }
   end
 

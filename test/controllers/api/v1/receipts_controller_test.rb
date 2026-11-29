@@ -18,7 +18,7 @@ module Api
           "merchant" => "Example Market",
           "issued_at" => "2026-10-03T18:40:00+03:00", "issued_on" => "2026-10-03", "total" => "1250.40", "currency" => "UAH",
           "transaction_id" => transactions(:market_split).id, "category" => nil, "suggested_category" => nil, "confidence" => nil,
-          "items_count" => 3
+          "adjustment_amount" => "0.00", "adjustment_kind" => nil, "items_count" => 3
         }, json["receipts"].find { |receipt| receipt["id"] == receipts(:market_receipt).id })
         assert_nil json["next_cursor"]
       end
