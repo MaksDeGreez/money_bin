@@ -194,8 +194,10 @@ curl -s -H "$H" "$API/receipts?limit=1"
 # {"receipts":[{"id":7,"status":"reviewed","kind":"fiscal","incomplete":false,"merchant":"Example Market",
 #   "issued_at":"2026-10-03T18:40:00+03:00","issued_on":"2026-10-03","total":"1250.40",
 #   "currency":"UAH","transaction_id":81,"category":null,"suggested_category":null,"confidence":null,
-#   "items_count":3}],"next_cursor":"…"}
+#   "adjustment_amount":"0.00","adjustment_kind":null,"items_count":3}],"next_cursor":"…"}
 # category, suggested_category and confidence are a card slip's own (it has no items), null otherwise.
+# adjustment_amount is the receipt's own discount (negative) or rounding (adjustment_kind), "0.00" when none:
+# total = items_total + adjustment_amount when everything was read.
 curl -s -H "$H" "$API/receipts/7"
 # {"id":7, …,"items_total":"1250.40","items":[{"id":20,"position":1,"name":"Rye bread",
 #   "quantity":"2.000","unit_price":"20.20","amount":"40.40","discount":"0.00",
@@ -367,8 +369,8 @@ changed; a record a person has checked is never replaced. The import never touch
 or the ledger. It prints counts and receipt ids only and skips, with a counted warning, any file that is
 not well-formed, not a receipt or carries a document type declaration. The file format is implemented from
 public documentation and not yet confirmed against a real file. The export writes `ground_truth.jsonl`
-(mode 0600, every record in document schema version 2 with categories as `category_slug`, what pre-filled
-it and the check) and refuses a folder inside a git repository. Rules: [`docs/domain.md`](docs/domain.md),
+(mode 0600, every record in document schema version 3 with categories as `category_slug`, the receipt's
+adjustment, what pre-filled it and the check) and refuses a folder inside a git repository. Rules: [`docs/domain.md`](docs/domain.md),
 "Receipt ground truth"; reasons:
 [`docs/decisions/0010-receipt-ground-truth.md`](docs/decisions/0010-receipt-ground-truth.md).
 
@@ -518,14 +520,18 @@ The review form (rules: [`docs/domain.md`](docs/domain.md), "Review"):
   how many items have a suggestion (or why the categoriser could not answer) and offers **Suggest
   categories again**, which asks without reading the receipt again. A card slip has no items, only one
   category for its total;
-- live totals (items, total, difference, QR total) in exact hundredths as you type; the saved figures are
-  the server's;
+- an **Adjustment** under the items, with its kind: a discount on the whole receipt (negative) or the
+  register's rounding of the total (within ±0.10), when the receipt prints one below the items. It is not an
+  item: the total is the items plus the adjustment, and accepting spreads it over the booked lines in
+  proportion (whole kopecks, the rest on the largest line). A card slip has none;
+- live totals (items, adjustment, total, difference, QR total) in exact hundredths as you type; the saved
+  figures are the server's;
 - **Book as**: the ledger transactions that may be this purchase (an expense of the receipt's amount within
   two days, on an account in its currency, not booked from another receipt), each with its account, date,
   payee, status and current lines, or **a new expense** on an account. Nothing is chosen for you while there
   is a match. Booking onto a transaction replaces its lines with the items (so a bank row and its receipt are
-  never counted twice), and its earlier state is kept for an undo; items that do not sum to its amount are
-  refused until corrected. Matches already booked from another receipt are listed, not offered;
+  never counted twice), and its earlier state is kept for an undo; items (with the adjustment) that do not sum
+  to its amount are refused until corrected. Matches already booked from another receipt are listed, not offered;
 - **Save** (Ctrl+S or Cmd+S) stores the corrections; **Accept** (Ctrl+Enter or Cmd+Enter) saves and books
   the receipt as chosen under "Book as", with lines that are the item amounts summed per category, and
   opens the transaction, with "Next receipt to review" focused; an accepted receipt offers **Accept
@@ -580,7 +586,17 @@ Ground truth for the evaluation (rules: [`docs/domain.md`](docs/domain.md), "Man
   items into the form, for you to categorise, check and save;
 - the receipt page shows its ground truth and puts a tax-service record next to the photo with every
   difference from the receipt marked; "Matches the print" / "Differs from the print" (with a note) records
-  the check, which a later import respects.
+  the check, which a later import respects;
+- receipts labelled before the adjustment existed carry a rounding or a discount as an item named
+  "Округлення" or "Знижка". After a backup (`bin/db-backup`), a dry run and then the conversion move them into
+  the adjustment, in the receipt and in its ground truth; the report (amounts per receipt) goes to a folder
+  outside git, the console says counts and receipt ids only (rules: [`docs/domain.md`](docs/domain.md),
+  "Converting adjustment lines"):
+
+  ```sh
+  DRY_RUN=1 bin/rails "receipts:convert_adjustment_lines[$HOME/Documents/money_bin_data/reports]"
+  bin/rails "receipts:convert_adjustment_lines[$HOME/Documents/money_bin_data/reports]"
+  ```
 
 `/transactions/new` is the same form without a receipt: an account, a payee, a date, an optional time
 and rows of name, amount and category. Saving books one expense whose lines are the rows summed per

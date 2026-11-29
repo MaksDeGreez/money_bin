@@ -187,6 +187,17 @@ instead of a time (says less, costs the same); marking from the review form (the
 app, over many receipts at once, and a list of exceptions is shorter than a list of the reviewed); clearing
 the mark on every replacement (a header correction would throw away a review it does not touch).
 
+### Version 3: the receipt's adjustment
+
+Schema version 3 adds the receipt's adjustment (`adjustment_amount`, `"0.00"` when none, and `adjustment_kind`,
+`discount` or `rounding`): `docs/decisions/0020-receipt-adjustment.md`. The same rules hold: reading upgrades
+one version at a time (1 → 2 → 3) and never rewrites a stored row, every writer writes version 3, the export
+writes version 3 with the stored version alongside, and an unchanged file over a version 1 or 2 record is
+unchanged. The import writes no adjustment (the format's rounding field is unconfirmed). "Save as ground truth"
+counts a record that reads the same as unchanged whatever its stored version. The one writer that moves stored
+manual records to version 3 is the conversion of the rounding and discount item lines typed before the
+adjustment existed (`receipts:convert_adjustment_lines`), which writes only the document and the version.
+
 ## Consequences
 
 - Item-level scores become possible for the receipts with a saved file, with exact answers that no model

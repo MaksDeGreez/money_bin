@@ -55,6 +55,11 @@ already had for "Accept again"); nothing is added to make them fit. A remainder 
 a category nobody chose and hide an OCR error (a skipped line, a misread amount) that the person can fix in
 the form. The candidate shows a danger badge, so the person sees it before accepting.
 
+Since the receipt adjustment (`docs/decisions/0020-receipt-adjustment.md`), the figure compared with the
+transaction's amount is the booked total, the items' sum plus the receipt's discount or rounding
+(`Receipt#booking_total`); the adjustment is spread over the new lines, so they still sum to the amount. A
+receipt whose rounding is typed as an adjustment no longer needs a "rounding" item to match its bank row.
+
 ### The record of the booking is a table tied to the transaction
 
 `receipt_bookings` (`ReceiptBooking`) holds one row per booked receipt, written by Accept on both paths:

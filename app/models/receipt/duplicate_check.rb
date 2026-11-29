@@ -5,7 +5,7 @@
 #   check = Receipt::DuplicateCheck.new(receipt)
 #   check.receipts      # other receipts not booked yet, issued the same Kyiv date, with the same total
 #
-# The amount is what accepting would book (Receipt#booking_total: the items' sum, or a slip's total); the date
+# The amount is what accepting would book (Receipt#booking_total: the items' sum plus the adjustment, or a slip's total); the date
 # is the Kyiv date of `issued_at`, or today when it is unknown, as Receipts::Accept books a new expense. A
 # warning, never a block: two equal purchases on one day are possible.
 class Receipt::DuplicateCheck
