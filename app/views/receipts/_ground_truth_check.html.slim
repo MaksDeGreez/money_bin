@@ -1,14 +1,16 @@
 / A tax-service record next to the receipt's current fields and items, for a person to compare with the
 / photo: header fields and items (paired by their place in the list), the differences marked, then the
-/ check (docs/domain.md, "Checking an imported record"). Categories are left out: the file has none.
+/ check (docs/domain.md, "Checking an imported record"). Categories and the receipt's adjustment are left out: the
+/ file has no categories, and the import never reads a register's rounding, so its record says none.
 /   = render "receipts/ground_truth_check", receipt: @receipt, record: dps_record, filter: @filter
 ruby:
   document = record.current_document
   # The receipt as stored: after a refused save the page's receipt holds the typed values.
   stored = Receipt.includes(items: :category).find(receipt.id)
   current = ReceiptGroundTruth::Snapshot.document(stored, categories: false)
-  diff = ReceiptGroundTruth::Diff.new(document, current, ignore: %w[category_slug is_return])
-  header_keys = ReceiptGroundTruth::Diff::HEADER_KEYS - %w[category_slug is_return]
+  ignored = %w[category_slug is_return adjustment_amount adjustment_kind]
+  diff = ReceiptGroundTruth::Diff.new(document, current, ignore: ignored)
+  header_keys = ReceiptGroundTruth::Diff::HEADER_KEYS - ignored
   item_keys = %w[name quantity unit_price discount amount]
 .space-y-4
   h3.text-sm Compare the tax-service record with the print

@@ -252,9 +252,10 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
     assert valid.call(adjustment_amount: "-0.10", adjustment_kind: "rounding").valid?
     assert valid.call(adjustment_amount: "0.07", adjustment_kind: "rounding").valid?
     assert valid.call(adjustment_amount: "-25.00", adjustment_kind: "discount").valid?
-    { { adjustment_amount: nil } => "adjustment_amount must be a decimal string with two places",
-      { adjustment_amount: "-0.1" } => "adjustment_amount must be a decimal string with two places",
-      { adjustment_amount: -0.05, adjustment_kind: "rounding" } => "adjustment_amount must be a decimal string with two places",
+    { { adjustment_amount: nil } => "adjustment_amount must be a decimal string with two places, without a sign on zero",
+      { adjustment_amount: "-0.1" } => "adjustment_amount must be a decimal string with two places, without a sign on zero",
+      { adjustment_amount: -0.05, adjustment_kind: "rounding" } => "adjustment_amount must be a decimal string with two places, without a sign on zero",
+      { adjustment_amount: "-0.00" } => "adjustment_amount must be a decimal string with two places, without a sign on zero",
       { adjustment_amount: "-0.05", adjustment_kind: "coupon" } => "adjustment_kind must be one of discount, rounding or null",
       { adjustment_amount: "0.00", adjustment_kind: "rounding" } => "adjustment_kind must be null when there is no adjustment",
       { adjustment_amount: "-0.05" } => "adjustment_kind must be set when there is an adjustment",

@@ -162,6 +162,18 @@ class ReceiptLabellingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the comparison leaves the receipt's adjustment out: the import never reads a register's rounding" do
+    add_dps_record(corner)
+    corner.update_columns(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+    get receipt_path(corner)
+
+    assert_select "#ground-truth" do
+      assert_select "tr", text: /Adjustment/, count: 0
+      assert_select "tr", text: /Kind of adjustment/, count: 0
+      assert_select "p", text: /\(1 field, /
+    end
+  end
+
   def check(record, outcome, note: nil, receipt: corner, **query)
     post receipt_ground_truth_check_path(receipt, **query),
       params: { outcome:, ground_truth_check: { version: record&.content_version, note: } }

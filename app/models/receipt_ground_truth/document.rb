@@ -131,12 +131,14 @@ class ReceiptGroundTruth
       problems
     end
 
-    # Version 3: the amount is a money string (never null), the kind set exactly when it is not zero, and the
-    # amount within its kind's limits; a card slip has none.
+    # Version 3: the amount is a money string (never null) in one spelling per value (no negative zero), the kind
+    # set exactly when it is not zero, and the amount within its kind's limits; a card slip has none.
     def adjustment_problems(document)
       amount = document["adjustment_amount"]
       kind = document["adjustment_kind"]
-      return [ "adjustment_amount must be a decimal string with two places" ] unless amount.is_a?(String) && MONEY.match?(amount)
+      unless amount.is_a?(String) && MONEY.match?(amount) && !(amount.start_with?("-") && BigDecimal(amount).zero?)
+        return [ "adjustment_amount must be a decimal string with two places, without a sign on zero" ]
+      end
       return [ "adjustment_kind must be one of #{ADJUSTMENT_KINDS.join(', ')} or null" ] unless kind.nil? || ADJUSTMENT_KINDS.include?(kind)
 
       value = BigDecimal(amount)
