@@ -66,14 +66,19 @@ NOTES = {
     ),
     "ocr_fields_by_segment": (
         "Per segment: total and date against the QR code, item F1 (micro, main matching) "
-        "against the ground truth; percent with a 95% bootstrap interval over receipts."
+        "against the ground truth; percent with a 95% bootstrap interval over receipts. "
+        "Sideways and upright: receipts on the sideways list or not (no rows without a list)."
     ),
     "ocr_items": (
         "Items against the ground truth, one-to-one matching (Hungarian method): main = "
         "name and amount score >= 0.8, strict = name similarity >= 0.6 and exact amount, "
         "lenient = name similarity >= 0.6. Micro over items, macro = mean per receipt. CER: "
-        "character error rate of the names of matched items. Percent with 95% intervals. "
-        "Receipts whose ground truth was pre-filled by the run's model are left out."
+        "character error rate of the names of matched items. Unit price and quantity: share "
+        "of main-matched items whose reference has the value that have the same decimal (not "
+        "part of F1). Items sum to total: to the total, or to the total less the receipt's "
+        "rounding or whole-receipt discount from the ground truth; such adjustment lines are "
+        "not items. Percent with 95% intervals. Receipts whose ground truth was pre-filled by "
+        "the run's model, and receipts on the exclusion list, are left out."
     ),
     "local_vs_hosted": (
         "Accuracy in percent with 95% intervals; seconds per receipt over answered receipts; "
@@ -162,7 +167,16 @@ def ocr_fields(results: list[dict[str, Any]]) -> tuple[list[str], list[list[Any]
     return headers, rows
 
 
-SEGMENT_ROWS = ("fiscal", "card_slip", "kind_unknown", "one_photo", "multi_photo", "crop_failed")
+SEGMENT_ROWS = (
+    "fiscal",
+    "card_slip",
+    "kind_unknown",
+    "one_photo",
+    "multi_photo",
+    "sideways",
+    "upright",
+    "crop_failed",
+)
 
 
 def ocr_fields_by_segment(results: list[dict[str, Any]]) -> tuple[list[str], list[list[Any]]]:
@@ -204,6 +218,8 @@ def ocr_items(results: list[dict[str, Any]]) -> tuple[list[str], list[list[Any]]
         "F1 lenient %",
         "CER %",
         "CER plain %",
+        "Unit price %",
+        "Quantity %",
         "Items sum to total %",
         "F1 micro, checked only %",
     ]
@@ -226,6 +242,8 @@ def ocr_items(results: list[dict[str, Any]]) -> tuple[list[str], list[list[Any]]
                 _pct(items["lenient"]["f1_micro"]),
                 _pct(items["cer_normalised"]),
                 _pct(items["cer_plain"]),
+                _pct(items["unit_price_match"]),
+                _pct(items["quantity_match"]),
                 _pct(seg["items_sum_to_total"]),
                 _pct(seg["items_checked_only"]["main"]["f1_micro"]),
             ]

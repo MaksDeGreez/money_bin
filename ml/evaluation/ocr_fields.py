@@ -13,14 +13,19 @@ Scores:
 - `date`, `time` (to the minute, Kyiv time), `total`, `fiscal_number`,
   `receipt_number`: the share of exact matches;
 - `items_sum_to_qr_total`: the share of receipts whose item amounts add up
-  exactly to the QR total (there is no item ground truth yet, so this stands
-  in for item quality);
+  exactly to the QR total. This stays strict: this script reads no ground
+  truth, so it does not know a receipt's rounding or whole-receipt discount
+  (the harness's `items_sum_to_total` does: `ml/README.md`, "Guards");
 - `kind_fiscal`: the share the model called `fiscal` (a tax QR means it is);
 - parse failures, and seconds per receipt (mean, median, 90th percentile) over
   every receipt the backend answered or failed to parse;
 - for a hosted backend, the cost per receipt and per 1,000 receipts in US
   dollars (`evaluation.common.cost_summary`: what OpenRouter reported, over
   every receipt that made a model call); null for a local backend.
+
+Receipts on the exclusion list (`--excluded`, default
+`~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
+`evaluation.guards`) are not scored; `excluded` counts their lines.
 
 The scores are printed and written to `scores.json` in the run folder. Only
 aggregates are printed.
@@ -36,6 +41,7 @@ from pathlib import Path
 from typing import Any, TextIO
 from zoneinfo import ZoneInfo
 
+from evaluation import guards
 from evaluation.common import (
     UsageError,
     cost_summary,
@@ -57,6 +63,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--run", required=True, type=Path, help="the run folder")
     parser.add_argument(
         "--ingest", type=Path, help="the receipt set folder (default: the one in run.json)"
+    )
+    parser.add_argument(
+        "--excluded",
+        type=Path,
+        help="receipts not to score, 'rcpt_NNNNNN reason' per line "
+        f"(default: {guards.DEFAULT_EXCLUDED} when it exists)",
     )
     return parser.parse_args(argv)
 
@@ -125,8 +137,14 @@ def _share(hits: int, total: int) -> dict[str, Any]:
     return {"hits": hits, "of": total, "share": round(hits / total, 4) if total else None}
 
 
-def score(predictions: list[dict[str, Any]], receipt_set: list[dict[str, Any]]) -> dict[str, Any]:
+def score(
+    predictions: list[dict[str, Any]],
+    receipt_set: list[dict[str, Any]],
+    excluded: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
     by_id = {line["receipt_id"]: line for line in receipt_set}
+    every = predictions
+    predictions = [record for record in every if record["receipt_id"] not in excluded]
     hits = dict.fromkeys(FIELDS, 0)
     present = dict.fromkeys(FIELDS, 0)
     item_hits = item_total = 0
@@ -153,7 +171,8 @@ def score(predictions: list[dict[str, Any]], receipt_set: list[dict[str, Any]]) 
     attempted = [r for r in predictions if r["status"] != "skipped"]
     answered = [r for r in attempted if r["status"] in ("ok", "parse_failed")]
     return {
-        "receipts": len(predictions),
+        "receipts": len(every),
+        "excluded": len(every) - len(predictions),
         "scored_with_qr": scored,
         "fields": {field: _share(hits[field], present[field]) for field in FIELDS},
         "items_sum_to_qr_total": _share(item_hits, item_total),
@@ -174,7 +193,8 @@ def print_scores(scores: dict[str, Any], out: TextIO) -> None:
         return f"  {label:<22} {value:>7}  ({share['hits']}/{share['of']})"
 
     print(
-        f"receipts {scores['receipts']}, scored against a QR {scores['scored_with_qr']}",
+        f"receipts {scores['receipts']}, excluded (listed) {scores['excluded']}, "
+        f"scored against a QR {scores['scored_with_qr']}",
         file=out,
     )
     for field, share in scores["fields"].items():
@@ -212,7 +232,11 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         if not run_json.is_file():
             raise UsageError("no run.json in the run folder; pass --ingest")
         ingest = Path(json.loads(run_json.read_text(encoding="utf-8"))["ingest"])
-    scores = score(list(read_jsonl(predictions_path)), read_receipt_set(ingest.expanduser()))
+    lists = guards.read_exclusions(args.excluded)
+    receipt_set = read_receipt_set(ingest.expanduser())
+    lists.check_in({line.get("receipt_id") for line in receipt_set})
+    print(lists.describe_excluded(), file=out)
+    scores = score(list(read_jsonl(predictions_path)), receipt_set, lists.excluded)
     write_private_json(run_dir / "scores.json", scores)
     print_scores(scores, out)
     return scores

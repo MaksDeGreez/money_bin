@@ -4,6 +4,7 @@ Everything is invented. The item names and merchants are sentinels (`Sentinel...
 search the results folder for them.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -318,3 +319,39 @@ def category_line(
         "seconds": seconds,
         "cost_usd": cost_usd,
     }
+
+
+def export_sha256(truth_folder: Path) -> str | None:
+    """The digest of the ground-truth export in `truth_folder`, as the harness computes it."""
+    path = truth_folder / "ground_truth.jsonl"
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def made_with_list(run_dir: Path, excluded: frozenset[str] | set[str]) -> None:
+    """Record in `run_dir`'s run.json that the run was made with the exclusion list `excluded`."""
+    from evaluation.guards import excluded_sha256
+
+    path = run_dir / "run.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["excluded_sha256"] = excluded_sha256(excluded)
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+
+def stamp_category_runs(
+    runs: Path, truth_folder: Path, excluded: frozenset[str] = frozenset()
+) -> None:
+    """Record the current export's digest and the exclusion list's (`excluded`, the ids) in every
+    item-category run under `runs` that names none: the tests' runs are made from the export and
+    with the list they are scored against."""
+    from evaluation.guards import excluded_sha256
+
+    digest = export_sha256(truth_folder)
+    for meta_path in sorted(runs.rglob("run.json")):
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta.get("task") != "item_categories":
+            continue
+        if "ground_truth_sha256" not in meta:
+            meta["ground_truth_sha256"] = digest
+        if "excluded_sha256" not in meta:
+            meta["excluded_sha256"] = excluded_sha256(excluded)
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")

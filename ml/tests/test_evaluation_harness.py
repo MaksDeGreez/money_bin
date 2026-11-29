@@ -23,6 +23,7 @@ import pytest
 
 from evaluation import harness
 from evaluation.common import UsageError
+from evaluation.guards import read_excluded
 from evaluation.inputs import discover_runs, read_ground_truth, read_receipt_set, read_run
 from evaluation.ocr_scoring import score_run
 from evaluation.results import (
@@ -69,7 +70,17 @@ def args_for(paths: dict[str, Path], *extra: str) -> Any:
     )
 
 
-def run_harness(paths: dict[str, Path], *extra: str) -> tuple[dict[str, Any] | None, str]:
+def run_harness(
+    paths: dict[str, Path], *extra: str, stamp: bool = True
+) -> tuple[dict[str, Any] | None, str]:
+    """Run the harness; item-category runs that name no export or exclusion list get the current
+    ones' digests first (`stamp=False` to test the refusal)."""
+    if stamp and paths["runs"].is_dir():
+        listed: frozenset[str] = frozenset()
+        if "--excluded" in extra:
+            path = Path(extra[extra.index("--excluded") + 1])
+            listed = frozenset(read_excluded(path)) if path.is_file() else frozenset()
+        fx.stamp_category_runs(paths["runs"], paths["truth"], listed)
     console = io.StringIO()
     index = harness.run(args_for(paths, *extra), console)
     return index, console.getvalue()
@@ -145,7 +156,7 @@ def test_a_script_swap_counts_in_cer_plain_only(inputs: dict[str, Path]) -> None
     assert (items["cer_plain"]["numerator"], items["cer_plain"]["denominator"]) == (5, 27)
     assert index is not None
     assert index["inputs"]["matching"]["normalisation_version"] == NORMALISATION_VERSION == 2
-    assert index["results_version"] == RESULTS_VERSION == 2
+    assert index["results_version"] == RESULTS_VERSION == 3
 
 
 def test_intervals_bracket_the_value(inputs: dict[str, Path]) -> None:
@@ -261,6 +272,7 @@ def test_exclusions(tmp_path: Path) -> None:
         "excluded_checked_differs": 1,
         "unchecked": 1,
         "not_in_receipt_set": 1,
+        "excluded_listed": 0,
     }
 
 
@@ -573,10 +585,12 @@ def test_item_category_metrics_worked_by_hand(category_inputs: dict[str, Path]) 
     assert cats["counts"] == {
         "receipts": 2,
         "receipts_not_in_receipt_set": 0,
+        "receipts_excluded_listed": 0,
         "receipts_excluded_prefilled": 1,
         "receipts_excluded_prefilled_unknown": 0,
         "receipts_without_category_truth": 0,
         "unlabelled_items": 1,
+        "adjustment_lines": 0,
         "unlabelled_card_slips": 0,
         "items_without_prediction": 0,
         "unmatched_lines": 1,
@@ -911,7 +925,15 @@ def test_make_eval_end_to_end(inputs: dict[str, Path], tmp_path: Path) -> None:
         if not key.startswith(("VIRTUAL_ENV", "UV_"))
     }
     env.update(UV_OFFLINE="1", UV_FROZEN="1", UV_NO_SYNC="1")
+    # Lists named explicitly: the harness in a subprocess must never fall back to the owner's
+    # default list files (the conftest patch does not reach it).
+    excluded = tmp_path / "excluded.txt"
+    excluded.write_text("rcpt_000004  unreadable photo\n", encoding="utf-8")
+    sideways = tmp_path / "sideways.txt"
+    sideways.write_text("rcpt_000002\n", encoding="utf-8")
     variables = [
+        f"EXCLUDED_FILE={excluded}",
+        f"SIDEWAYS_FILE={sideways}",
         f"RECEIPTS_DIR={inputs['receipts']}",
         f"RUNS_DIR={inputs['runs']}",
         f"GROUND_TRUTH_DIR={inputs['truth']}",
@@ -938,6 +960,10 @@ def test_make_eval_end_to_end(inputs: dict[str, Path], tmp_path: Path) -> None:
     assert done.returncode == 0, done.stderr
     index = json.loads((inputs["out"] / "index.json").read_text(encoding="utf-8"))
     assert [run["run_id"] for run in index["runs"]] == ["run-a", "run-crops"]
+    assert (index["inputs"]["excluded_receipts"], index["inputs"]["sideways_receipts"]) == (1, 1)
+    assert result(inputs, "run-a")["counts"]["excluded_listed"] == 1
+    assert result(inputs, "run-a")["segments"]["sideways"]["receipts"] == 1
+    assert "unreadable" not in all_text(inputs["out"])
     assert (inputs["out"] / "tables" / "full_vs_cropped.csv").is_file()
     assert "rcpt_" not in done.stdout
 

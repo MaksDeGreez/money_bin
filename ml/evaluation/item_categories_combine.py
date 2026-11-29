@@ -37,6 +37,14 @@ free of leakage (the runner's memory only knows earlier receipts).
 category and how precise that shared category is (the auto-accept rule "all agree"), the combined
 run's accuracy where they disagree, and each pair's agreement. Item names never appear in
 `run.json` or on the console; the folder must be outside any git repository.
+
+Every input must have been made from the ground-truth export given and with the same exclusion
+list (`ground_truth_sha256` and `excluded_sha256` in its `run.json`; the positions point into that
+export's item lists), and the combined run records both digests. Receipts on the exclusion list
+(`--excluded`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
+`evaluation.guards`) are dropped first, their prediction lines included, before the keys, the
+labels or the costs are computed (this command reads no receipt set, so the list's ids are not
+checked against one).
 """
 
 import argparse
@@ -55,12 +63,13 @@ from typing import Any, TextIO
 import numpy as np
 
 from app.decimals import exact_sum
+from evaluation import guards
 from evaluation.common import UsageError, inside_git_repository, read_jsonl, write_private_json
 from evaluation.item_categories_run import (
     TASK,
     categoriser_entries,
     prefilled_by_run,
-    read_ground_truth,
+    read_ground_truth_counted,
     run_categorisers,
 )
 from evaluation.item_scores import Scored
@@ -133,6 +142,15 @@ def _decimal(value: Any) -> Decimal | None:
     except ArithmeticError:
         return None
     return number if number.is_finite() and number >= 0 else None
+
+
+def without_receipts(one: InputRun, excluded: frozenset[str]) -> InputRun:
+    """The run without the prediction lines of the receipts in `excluded`."""
+
+    def keep(values: dict[ItemKey, Any]) -> dict[ItemKey, Any]:
+        return {key: value for key, value in values.items() if key[0] not in excluded}
+
+    return InputRun(one.path, one.summary, keep(one.candidates), keep(one.seconds), keep(one.costs))
 
 
 def read_input(run_dir: Path) -> InputRun:
@@ -358,6 +376,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--weights", help="average: one per run, a,b,c")
     parser.add_argument("--folds", type=int, default=DEFAULT_FOLDS, help="learned: CV folds")
     parser.add_argument("--c", type=float, default=1.0, help="learned: inverse regularisation")
+    parser.add_argument(
+        "--excluded",
+        type=Path,
+        help="receipts to leave out, 'rcpt_NNNNNN reason' per line "
+        f"(default: {guards.DEFAULT_EXCLUDED} when it exists)",
+    )
     args = parser.parse_args(argv)
     if len(args.run) < 2:
         parser.error("give two --run folders or more")
@@ -390,10 +414,21 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     runs_dir = args.out.expanduser().resolve()
     if inside_git_repository(runs_dir):
         raise UsageError("--out is inside a git repository; run folders hold receipt content")
-    inputs = [read_input(path.expanduser()) for path in args.run]
-    names = [run.name for run in inputs]
+    ground_truth = args.ground_truth.expanduser()
+    export_sha256 = guards.export_digest(ground_truth)
+    lists = guards.read_exclusions(args.excluded)
+    print(lists.describe_excluded(), file=out)
+    read = [read_input(path.expanduser()) for path in args.run]
+    names = [run.name for run in read]
     if len(set(names)) != len(names):
         raise UsageError("the same run is given twice")
+    for one in read:
+        guards.check_made_with(dict(one.summary), export_sha256, lists.excluded_sha256, one.name)
+    inputs = [without_receipts(one, lists.excluded) for one in read]
+    items_excluded = len(
+        set().union(*(set(one.candidates) for one in read))
+        - set().union(*(set(one.candidates) for one in inputs))
+    )
     parameters = _method_parameters(args)
     if args.method == "cascade" and parameters["thresholds"] is None:
         raise UsageError("--method cascade needs --thresholds")
@@ -406,7 +441,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     if not keys:
         raise UsageError("the runs have no item in common")
 
-    receipts = read_ground_truth(args.ground_truth.expanduser())
+    receipts, receipts_excluded = read_ground_truth_counted(ground_truth, lists.excluded)
     categorisers = sorted(set().union(*(one.categorisers for one in inputs)))
     truth_by_key: dict[ItemKey, str] = {}
     excluded: set[ItemKey] = set()
@@ -519,6 +554,8 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
             for one in inputs
         ],
         "categorisers": categorisers,
+        "ground_truth_sha256": export_sha256,
+        "excluded_sha256": lists.excluded_sha256,
         # Every categoriser behind every input, for the harness's pre-fill rule.
         "combined_from": [
             entry for one in inputs for entry in categoriser_entries(dict(one.summary))
@@ -533,6 +570,8 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         "counts": {
             "items": len(keys),
             "items_not_in_every_run": len(every) - len(common_keys),
+            "items_excluded_listed": items_excluded,
+            "receipts_excluded_listed": receipts_excluded,
             "labelled_items": sum(t is not None for t in truth),
             "excluded_by_prefill": sum(
                 1 for key, t in zip(keys, truth, strict=True) if t is not None and key in excluded
@@ -552,7 +591,8 @@ def print_summary(summary: dict[str, Any], out: TextIO) -> None:
     counts = summary["counts"]
     print(f"run {summary['run_id']}", file=out)
     print(
-        "items {items} ({items_not_in_every_run} not in every run left out), labelled "
+        "items {items} ({items_not_in_every_run} not in every run left out, "
+        "{items_excluded_listed} on the exclusion list left out), labelled "
         "{labelled_items}, excluded by the pre-fill rule {excluded_by_prefill}, scored "
         "{scored_items}".format(**counts),
         file=out,

@@ -384,8 +384,12 @@ make eval RUNS_DIR=$HOME/Documents/money_bin_data/runs/pilot EVAL_ARGS="--compar
 
 It reads the receipt set (`RECEIPTS_DIR`, default `~/Documents/money_bin_data/receipts`), every run
 folder under `RUNS_DIR` (default `~/Documents/money_bin_data/runs`, at any depth: OCR runs written by
-`ml/evaluation/ocr_run.py`, and item-category runs) and the ground-truth export (`GROUND_TRUTH_DIR`,
-default `~/Documents/money_bin_data/ground_truth`, optional). It never reads the app's database. It writes
+`ml/evaluation/ocr_run.py`, and item-category runs, which must have been made from the ground-truth
+export it reads and with its exclusion list) and the ground-truth export (`GROUND_TRUTH_DIR`, default
+`~/Documents/money_bin_data/ground_truth`, optional), and two lists kept by hand: receipts no run is
+scored on (`EXCLUDED_FILE`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt`) and
+receipts photographed sideways (`SIDEWAYS_FILE`, default `.../eval/sideways_receipts.txt`), each
+optional. It never reads the app's database. It writes
 aggregate JSON per run and per comparison, an index and Markdown and CSV tables to `eval/results/`; the
 same inputs give byte-identical files. Comparing two models, local with hosted, or full photos with
 cropped ones is a matter of more runs: runs that differ in exactly one of model, backend or crops are
@@ -396,7 +400,10 @@ never an item name, a merchant, a receipt id, an amount or a date of a single re
 The harness's writer enforces this (a whitelisted structure); per-receipt detail goes only to
 `EVAL_ARGS="--diagnostics DIR"` outside git. Metric definitions: [`ml/README.md`](ml/README.md), "The
 evaluation harness"; reasons:
-[`docs/decisions/0014-evaluation-harness.md`](docs/decisions/0014-evaluation-harness.md).
+[`docs/decisions/0014-evaluation-harness.md`](docs/decisions/0014-evaluation-harness.md) and, for the
+exclusion and sideways lists, receipt-level rounding and discounts, unit price and quantity and the
+export a category run is tied to,
+[`docs/decisions/0019-evaluation-guards.md`](docs/decisions/0019-evaluation-guards.md).
 
 ## Training the transaction categoriser
 

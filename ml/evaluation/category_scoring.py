@@ -23,7 +23,10 @@ says `calibrated` and `memory` in `run.json`).
 `GroundTruth.categories` (exclusions, precedence and the pre-fill rule on
 `categories_prefilled_by`, against the run's own model and, for a combined run, every model it
 combines). Each of its items with a `category_slug` is a row; an item without one
-is not scored (`unlabelled_items`). A row without a prediction line counts as wrong, with the label
+is not scored (`unlabelled_items`). A receipt-level adjustment line (`guards.split_items`:
+rounding or a whole-receipt discount) is never a row (`adjustment_lines`), and a prediction line
+for its position is ignored, not counted as unmatched. A receipt on the exclusion list is not
+scored (`receipts_excluded_listed`). A row without a prediction line counts as wrong, with the label
 `_none` and confidence 0. A line for another source or a position the record does not have is not
 scored (`unmatched_lines`). Card slips are not item rows: their receipt-level category is scored
 apart (`card_slips`). A predicted slug that is not in the app's `group/category` form, or that no
@@ -60,6 +63,7 @@ from categoriser.metrics import (
 )
 from evaluation.bootstrap import interval, rng_for
 from evaluation.common import COST_PER_1000_PLACES, COST_PER_RECEIPT_PLACES, timing_summary
+from evaluation.guards import split_items
 from evaluation.inputs import KNOWN_CATEGORY_SOURCES, ReceiptInfo, Run, seconds_value
 from evaluation.truth import GroundTruth
 
@@ -154,6 +158,9 @@ def build_rows(
         if receipt_id not in receipts:
             counts["receipts_not_in_receipt_set"] += 1
             continue
+        if receipts[receipt_id].excluded:
+            counts["receipts_excluded_listed"] += 1
+            continue
         chosen = truth.categories(receipt_id, run)
         if chosen.excluded_prefilled:
             counts["receipts_excluded_prefilled"] += 1
@@ -173,7 +180,13 @@ def build_rows(
             else:
                 slips.append(_row(receipt_id, None, clean_slug(label), line, known))
             continue
-        for position, item in enumerate(record.items, start=1):
+        real, _ = split_items(record.document)
+        real_positions = {position for position, _ in real}
+        for position in range(1, len(record.items) + 1):
+            if position not in real_positions:
+                counts["adjustment_lines"] += 1
+                take(receipt_id, record.source, position)  # a line for it is ignored
+        for position, item in real:
             label = item.get("category_slug") if isinstance(item, dict) else None
             line = take(receipt_id, record.source, position)
             if label is None:
@@ -186,10 +199,12 @@ def build_rows(
     keys = (
         "receipts",
         "receipts_not_in_receipt_set",
+        "receipts_excluded_listed",
         "receipts_excluded_prefilled",
         "receipts_excluded_prefilled_unknown",
         "receipts_without_category_truth",
         "unlabelled_items",
+        "adjustment_lines",
         "unlabelled_card_slips",
         "items_without_prediction",
         "unmatched_lines",

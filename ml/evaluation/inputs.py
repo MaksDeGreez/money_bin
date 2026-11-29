@@ -37,6 +37,10 @@ class ReceiptInfo:
     parts: int
     qr_fields: dict[str, Any] | None
     flags: frozenset[str]
+    # Set from the receipt lists (`evaluation.guards.apply_lists`): on the exclusion list; on the
+    # sideways list (None when no sideways list was read).
+    excluded: bool = False
+    sideways: bool | None = None
 
 
 @dataclass
@@ -134,6 +138,8 @@ class GroundTruthRecord:
 
     @property
     def items(self) -> list[dict[str, Any]]:
+        """The document's raw item list, adjustment lines included: whatever scores goes through
+        `evaluation.guards.split_items` instead."""
         return list(self.document.get("items") or [])
 
 
@@ -320,8 +326,10 @@ def _categories_known(line: dict[str, Any]) -> bool:
 
 
 def read_ground_truth(folder: Path | None) -> tuple[list[GroundTruthRecord], dict[str, int]]:
-    """The records of `ground_truth.jsonl` (schema versions 1 and 2), and counts of lines left
-    out for having no ingest id. A missing folder or file gives no records."""
+    """The records of `ground_truth.jsonl`, and counts of lines left out for having no ingest id.
+    Any `schema_version` from 1 up is read and none is checked further: the keys a version adds
+    are read when present (version 3's `adjustment_amount`, through `guards.split_items`), and a
+    missing key means its default. A missing folder or file gives no records."""
     counts = {"lines": 0, "without_ingest_id": 0}
     if folder is None:
         return [], counts

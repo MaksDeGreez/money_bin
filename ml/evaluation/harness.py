@@ -6,15 +6,20 @@
         --ground-truth ~/Documents/money_bin_data/ground_truth --out ../eval/results
 
 It reads the receipt set (`receipts.jsonl`), the ground-truth export (`ground_truth.jsonl`,
-optional) and every run folder under `--runs` (`run.json` + `predictions.jsonl`, at any depth),
-scores each run, compares the runs it is told to compare and those that differ in one setting, and
-writes:
+optional), the receipt lists (`--excluded`, `--sideways`: `evaluation.guards`) and every run folder
+under `--runs` (`run.json` + `predictions.jsonl`, at any depth), scores each run, compares the
+runs it is told to compare and those that differ in one setting, and writes:
 
 - `OUT/index.json`, `OUT/runs/<run id>.json`, `OUT/comparisons/<a>__vs__<b>.json`: aggregates only,
   through `evaluation.results` (a whitelisted structure: numbers, category slugs, model names, run
   parameters); `index.json` also records the matching weights and thresholds and the version of
   the name normalisation (`text.NORMALISATION_VERSION`) the numbers were made with;
 - `OUT/tables/*.md` and `*.csv`, generated from those JSON files.
+
+An item-category run must name the export it was made from and the exclusion list it was made with
+(`ground_truth_sha256` and `excluded_sha256` in its `run.json`): its positions point into that
+export's item lists, and its label memory and examples learned every receipt that was not listed.
+A run made from another export or with another list, or one that does not say, is refused.
 
 Files in those subfolders that this run did not write are removed, so the folder always matches the
 inputs. The same inputs give byte-identical files. `--check` validates the inputs and prints what
@@ -31,7 +36,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
-from evaluation import category_scoring, ocr_scoring, tables
+from evaluation import category_scoring, guards, ocr_scoring, tables
 from evaluation.common import (
     UsageError,
     ensure_private_folder,
@@ -76,6 +81,18 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--runs", type=Path, default=DATA / "runs")
     parser.add_argument("--ground-truth", type=Path, default=DATA / "ground_truth")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="the results folder")
+    parser.add_argument(
+        "--excluded",
+        type=Path,
+        help="receipts no run is scored on, 'rcpt_NNNNNN reason' per line "
+        f"(default: {guards.DEFAULT_EXCLUDED} when it exists)",
+    )
+    parser.add_argument(
+        "--sideways",
+        type=Path,
+        help=f"receipts photographed sideways, one id per line (default: {guards.DEFAULT_SIDEWAYS} "
+        "when it exists)",
+    )
     parser.add_argument(
         "--compare",
         nargs=2,
@@ -236,20 +253,41 @@ def public_name(name: Any) -> Any:
     return name
 
 
+def check_category_runs(
+    runs: list[Run], export_sha256: str | None, lists: guards.ReceiptLists
+) -> None:
+    """Refuse an item-category run made from another ground-truth export or with another exclusion
+    list, or that does not say (`guards.check_made_with`)."""
+    for run_item in runs:
+        if run_item.task != "item_categories":
+            continue
+        try:
+            guards.check_made_with(
+                run_item.meta, export_sha256, lists.excluded_sha256, run_item.run_id
+            )
+        except UsageError as error:
+            raise UsageError(
+                f"{error}; make the category runs again from the current {GROUND_TRUTH_FILE} "
+                "and exclusion list"
+            ) from None
+
+
 def check_report(
     runs: list[Run], receipts: dict[str, Any], truth: GroundTruth, out: TextIO
 ) -> None:
     for run in runs:
         if run.task == "ocr":
             ids = [r["receipt_id"] for r in run.records if r["status"] != "skipped"]
-            known = [i for i in ids if i in receipts]
+            listed = [i for i in ids if i in receipts and receipts[i].excluded]
+            known = [i for i in ids if i in receipts and not receipts[i].excluded]
             with_qr = sum(1 for i in known if receipts[i].qr_fields)
             items = [truth.items(i, run) for i in known]
             print(
                 f"{run.run_id}: ocr, {len(run.records)} lines, {len(known)} scored, "
                 f"{with_qr} with QR, {sum(c.record is not None for c in items)} with item truth, "
                 f"{sum(c.excluded_prefilled for c in items)} left out (pre-fill), "
-                f"{len(ids) - len(known)} not in the receipt set",
+                f"{len(listed)} on the exclusion list, "
+                f"{len(ids) - len(known) - len(listed)} not in the receipt set",
                 file=out,
             )
         else:
@@ -257,7 +295,8 @@ def check_report(
             print(
                 f"{run.run_id}: item_categories, {len(run.records)} lines, "
                 f"{counts['receipts']} receipts with category truth, "
-                f"{counts['receipts_excluded_prefilled']} left out (pre-fill)",
+                f"{counts['receipts_excluded_prefilled']} left out (pre-fill), "
+                f"{counts['receipts_excluded_listed']} on the exclusion list",
                 file=out,
             )
 
@@ -295,10 +334,13 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any] | 
     receipts_dir = args.receipts.expanduser().resolve()
     runs_dir = args.runs.expanduser().resolve()
     truth_dir = args.ground_truth.expanduser().resolve()
-    receipts = read_receipt_set(receipts_dir)
+    lists = guards.read_lists(args.excluded, args.sideways)
+    receipts = guards.apply_lists(read_receipt_set(receipts_dir), lists)
     records, truth_counts = read_ground_truth(truth_dir)
     truth = GroundTruth(records, receipts)
     runs = discover_runs(runs_dir)
+    export_sha256 = file_sha256(truth_dir / GROUND_TRUTH_FILE)
+    check_category_runs(runs, export_sha256, lists)
     declared = [tuple(pair) for pair in args.compare]
     comparison_file = args.comparisons or runs_dir / "comparisons.txt"
     if args.comparisons is not None and not comparison_file.is_file():
@@ -316,6 +358,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any] | 
         + f"; runs: {len(runs)}; comparisons: {len(planned)}",
         file=out,
     )
+    print(lists.describe(), file=out)
     if args.check:
         check_report(runs, receipts, truth, out)
 
@@ -419,8 +462,10 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any] | 
             "receipt_set_receipts": len(receipts),
             "receipt_set_with_qr": sum(1 for info in receipts.values() if info.qr_fields),
             "receipt_set_sha256": file_sha256(receipts_dir / "receipts.jsonl"),
-            "ground_truth_sha256": file_sha256(truth_dir / GROUND_TRUTH_FILE),
+            "ground_truth_sha256": export_sha256,
             "ground_truth": {**truth_counts, **truth.summary()},
+            "excluded_receipts": len(lists.excluded),
+            "sideways_receipts": None if lists.sideways is None else len(lists.sideways),
             "seed": args.seed,
             "resamples": args.resamples,
             "matching": {

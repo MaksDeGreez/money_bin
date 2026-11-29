@@ -1,5 +1,6 @@
 """The offline decision-model runs, the sanity command's new figures, and the run combiner."""
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -12,9 +13,11 @@ from app.categorise.decisions import DecisionsCategoriser, prompt_version
 from evaluation import item_categories_calibrate, item_categories_run, item_sanity
 from evaluation import item_categories_combine as combine
 from evaluation.common import UsageError
+from evaluation.guards import excluded_sha256
 from evaluation.inputs import Run
 from evaluation.item_scores import Scored, accepted_at_precision, reliability, summary
 from evaluation.label_memory import LabelMemory
+from tests import evaluation_fixtures as fx
 from tests.categorise_helpers import CATEGORIES
 from tests.decisions_helpers import DECIDER, FakeDecisions, decision_settings
 from tests.test_item_categories_evaluation import files, gt_line, item, predictions  # noqa: F401
@@ -280,6 +283,9 @@ SLUGS = [row["slug"] for row in CATEGORIES]
 
 
 def write_run(folder: Path, name: str, lines: list[dict[str, Any]], **summary: Any) -> Path:
+    """A run folder; one that names its export was made with no exclusion list unless it says."""
+    if "ground_truth_sha256" in summary:
+        summary.setdefault("excluded_sha256", excluded_sha256(()))
     path = folder / name
     path.mkdir(parents=True)
     (path / "run.json").write_text(
@@ -332,12 +338,29 @@ def combo(tmp_path: Path) -> dict[str, Any]:
         gt.append(gt_line(receipt, items, **extra))
     # An item only one run has: left out.
     a_lines.append(line("rcpt_999999", 1, (SLUGS[0], 0.5)))
-    runs = tmp_path / "inputs"
-    a = write_run(runs, "run-a", a_lines, model_name="model-a", memory={"enabled": True})
-    b = write_run(runs, "run-b", b_lines, model_name="model-b", prompt_version="p1")
-    ground_truth = tmp_path / "ground_truth.jsonl"
+    ground_truth = tmp_path / "combo_ground_truth.jsonl"  # `files` writes ground_truth.jsonl
     ground_truth.write_text("".join(json.dumps(g, ensure_ascii=False) + "\n" for g in gt))
-    return {"a": a, "b": b, "gt": ground_truth, "out": tmp_path / "runs", "truth": truth}
+    sha = hashlib.sha256(ground_truth.read_bytes()).hexdigest()
+    runs = tmp_path / "inputs"
+    a = write_run(
+        runs,
+        "run-a",
+        a_lines,
+        model_name="model-a",
+        memory={"enabled": True},
+        ground_truth_sha256=sha,
+    )
+    b = write_run(
+        runs, "run-b", b_lines, model_name="model-b", prompt_version="p1", ground_truth_sha256=sha
+    )
+    return {
+        "a": a,
+        "b": b,
+        "gt": ground_truth,
+        "sha": sha,
+        "out": tmp_path / "runs",
+        "truth": truth,
+    }
 
 
 def combine_args(combo: dict[str, Any], *extra: str) -> Any:
@@ -478,10 +501,12 @@ def test_the_combiner_refuses_bad_inputs(combo: dict[str, Any], tmp_path: Path) 
 
 
 def test_too_few_labels_for_a_learned_combination(combo: dict[str, Any], tmp_path: Path) -> None:
-    empty = tmp_path / "empty.jsonl"
-    empty.write_text("")
-    args = combine_args(combo, "--method", "learned")
-    args.ground_truth = empty
+    # Nine of the ten receipts on the exclusion list: three labelled items are left.
+    excluded = tmp_path / "excluded.txt"
+    excluded.write_text("".join(f"rcpt_{r:06d}  invented reason\n" for r in range(9)))
+    for run_dir in (combo["a"], combo["b"]):  # the inputs were made with the same list
+        fx.made_with_list(run_dir, {f"rcpt_{r:06d}" for r in range(9)})
+    args = combine_args(combo, "--method", "learned", "--excluded", str(excluded))
     with pytest.raises(UsageError, match="at least 20"):
         combine.run(args, io.StringIO())
     assert (
@@ -492,11 +517,13 @@ def test_too_few_labels_for_a_learned_combination(combo: dict[str, Any], tmp_pat
                 "--run",
                 str(combo["b"]),
                 "--ground-truth",
-                str(empty),
+                str(combo["gt"]),
                 "--out",
                 str(combo["out"]),
                 "--method",
                 "learned",
+                "--excluded",
+                str(excluded),
             ]
         )
         == 2
@@ -544,6 +571,7 @@ def test_a_cascade_keeps_the_deciding_runs_order(combo: dict[str, Any], tmp_path
         "run-tied",
         [line(r, p, (SLUGS[4], 0.8), (SLUGS[0], 0.8)) for r, p in sorted(combo["truth"])],
         model_name="model-t",
+        ground_truth_sha256=combo["sha"],
     )
     args = combine_args(combo, "--method", "cascade", "--thresholds", "0.5")
     args.run = [tied, combo["b"]]
@@ -597,7 +625,13 @@ def test_runs_processed_in_different_orders_are_not_combined(
     lines = [
         json.loads(text) for text in (combo["b"] / "predictions.jsonl").read_text().splitlines()
     ]
-    reordered = write_run(tmp_path / "re", "run-r", list(reversed(lines)), model_name="model-r")
+    reordered = write_run(
+        tmp_path / "re",
+        "run-r",
+        list(reversed(lines)),
+        model_name="model-r",
+        ground_truth_sha256=combo["sha"],
+    )
     args = combine_args(combo, "--method", "average")
     args.run = [combo["a"], reordered]
     with pytest.raises(UsageError, match="different orders"):

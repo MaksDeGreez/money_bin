@@ -1005,14 +1005,19 @@ uv run python -m evaluation.item_categories_calibrate --run ~/Documents/money_bi
 `item_categories_run` reads the ground-truth export (one record per receipt: one
 with `categories_known` first, then a person's before an imported one; labels
 only from a record with `categories_known`) and keeps the receipts of the
-receipt set that have a labelled item (`--all-receipts` for all, `--ids`,
+receipt set that have a labelled item (`--all-receipts` for all, `--ids` (the
+strict file of `ocr_run`: exactly one receipt id per line, `#` comments),
 `--limit`). Receipts go in time order. Each receipt's items are categorised
 together in one call, with the shop's name for a local model. With `--memory`
 the label memory answers first, with the app's rule
 (`evaluation/label_memory.py`), from the labels of EARLIER receipts only, so no
 item is suggested its own label; the memory is the categoriser `label-memory`
 for the pre-fill rule. `--calibration FILE` applies a calibration; `--backend`
-and `--model` choose the categoriser.
+and `--model` choose the categoriser. `--excluded FILE` (default
+`~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists; "Guards"
+below) drops the listed receipts before anything else: never sent, never
+learned. A receipt's rounding or whole-receipt discount line is not an item:
+never sent, never learned, and the other items keep their positions.
 
 The run folder (outside any git repository, files readable by the owner only;
 the console prints counts) gets `predictions.jsonl`, one line per item:
@@ -1022,8 +1027,13 @@ first), `source` (`memory` or `model`), `seconds` and `cost_usd` (decimal
 strings: a call's time and cost split evenly over its items, the cost rounded
 to 10⁻¹²; memory costs `"0"`; null when not reported) and `error` (a code when
 the call failed, else null). `run.json` has `"task": "item_categories"`, the
-backend, model and weights revision, prompt and categories versions, the git
-commit, `calibrated`, the score kinds, the memory rule, counts (receipts, items,
+backend, model and weights revision, prompt and categories versions,
+`ground_truth_sha256` (the digest of the export it read: positions point into
+that export's item lists) and `excluded_sha256` (the digest of the exclusion
+list's ids: the memory and the examples learned every receipt not on it); the
+harness, `--verify`, `combine` and `calibrate` refuse a run made from another
+export or with another list, or one that does not say, so make the category
+runs after the export and the exclusion list are final; the git commit, `calibrated`, the score kinds, the memory rule, counts (receipts, items,
 labelled items, memory and model items, failures, labels outside the category
 list), seconds per call and per model item, and for a hosted backend the cost
 (total, per receipt, per 1,000 items). Scoring is the evaluation harness's job.
@@ -1081,7 +1091,11 @@ receipts (the order of their lines), and runs that disagree on it are refused. T
 the harness applies the same rule,
 and reports `agreement` (how often all runs agree on the best category and how
 precise that is, the combined accuracy where they disagree, each pair's
-agreement) and the combined run's scores on the usable items.
+agreement) and the combined run's scores on the usable items. Every input must
+have been made from the export given and with the same exclusion list
+(`ground_truth_sha256`, `excluded_sha256`), and the combined run records both. `--excluded FILE` (as for the runner) drops the listed
+receipts' prediction lines and labels first (`items_excluded_listed`,
+`receipts_excluded_listed`); `item_categories_calibrate` takes it too.
 
 The commands once items are labelled (the exports as above):
 
@@ -1118,8 +1132,8 @@ Each run and combination is then scored by the evaluation harness (`make eval`,
 seconds and dollars per 1,000 items.
 
 `item_categories_calibrate` fits on the model items of a run that have a label
-(at least 30, `--min-items`; `--ids` for a calibration slice), writes the file
-to `--out` (default `~/Documents/money_bin_data/models/`, refused inside git,
+(at least 30, `--min-items`; `--ids` for a calibration slice, the same strict
+file), writes the file to `--out` (default `~/Documents/money_bin_data/models/`, refused inside git,
 mode 600) and prints the accuracy and the share of these items at a calibrated
 0.95 or more, which is optimistic on the items it was fitted on: fit on one
 part of the labelled receipts, evaluate on another.
@@ -1145,8 +1159,10 @@ uv run python -m evaluation.ocr_fields --run ~/Documents/money_bin_data/runs/<ru
 ```
 
 `ocr_run` options: `--only-tax-qr` (only receipts whose QR code is a tax-service
-link, which have ground truth), `--limit N`, `--ids FILE` (receipt ids, one per
-line), `--crops` (send the ingest tool's cropped photos where they exist),
+link, which have ground truth), `--limit N`, `--ids FILE` (exactly one receipt
+id per line, in the `rcpt_NNNNNN` form; `#` comments and blank lines skipped, a
+repeated id kept once, anything else on a line refused), `--crops` (send the
+ingest tool's cropped photos where they exist),
 `--model ID`, `--image-max-side N`, `--max-tokens N` (they set the
 `MLX_OCR_*` settings, or the `OPENROUTER_*` ones with `--backend openrouter`). It writes
 `<out>/<run id>/predictions.jsonl` (one line per receipt: status `ok`,
@@ -1185,10 +1201,13 @@ for the report (a millionth of a dollar per receipt, a ten-thousandth per
 `ocr_fields` scores the receipts that have QR fields: date, time (to the
 minute, Kyiv time), total, fiscal number and receipt number as shares of exact
 matches; the share of receipts whose items add up exactly to the QR total
-(there is no item ground truth yet, so this stands in for item quality); the
+(strict: this script reads no ground truth, so it does not know a receipt's
+rounding or whole-receipt discount; the harness's sum check does); the
 share read as `fiscal`; parse failures; seconds per receipt (mean, median, 90th
 percentile); and for a hosted run the cost per receipt and per 1,000 receipts
-(`cost_usd`, as in `run.json`; null for a local backend). A failed receipt counts as wrong for every field. The scores are
+(`cost_usd`, as in `run.json`; null for a local backend). A failed receipt counts as wrong for every field.
+`--excluded FILE` (default `~/Documents/money_bin_data/eval/excluded_receipts.txt`
+when it exists) leaves the listed receipts out (`excluded`, a count). The scores are
 also written to `scores.json` in the run folder.
 
 ## The evaluation harness
@@ -1206,10 +1225,12 @@ make eval RUNS_DIR=~/elsewhere EVAL_ARGS="--compare RUN_A RUN_B --diagnostics ~/
 `--ground-truth` and `--out` from the variables `RECEIPTS_DIR` (default
 `~/Documents/money_bin_data/receipts`), `RUNS_DIR` (`.../runs`), `GROUND_TRUTH_DIR`
 (`.../ground_truth`, where `receipts:export_ground_truth` is told to write) and `RESULTS_DIR`
-(`eval/results`); `EVAL_ARGS` adds options: `--compare A B` (repeatable), `--comparisons FILE`
-(lines `RUN_A RUN_B`; default `comparisons.txt` in the runs folder when it exists),
-`--no-auto-compare`, `--seed` (42), `--resamples` (1000), `--check`, `--diagnostics DIR`. A
-relative folder in one of the `*_DIR` variables is taken from the repository root (a relative path
+(`eval/results`), plus `--excluded` and `--sideways` from `EXCLUDED_FILE` and `SIDEWAYS_FILE`
+when they are set (otherwise the harness's defaults: "Guards" below); `EVAL_ARGS` adds options:
+`--compare A B` (repeatable), `--comparisons FILE` (lines `RUN_A RUN_B`; default
+`comparisons.txt` in the runs folder when it exists), `--no-auto-compare`, `--seed` (42),
+`--resamples` (1000), `--check`, `--diagnostics DIR`. A relative folder in one of the `*_DIR`
+variables (and `EXCLUDED_FILE`, `SIDEWAYS_FILE`) is taken from the repository root (a relative path
 inside `EVAL_ARGS` is taken from `ml/`); `~` is expanded. The results folder must be new, empty or
 one the harness wrote (only `README.md`, `index.json`, `runs/`, `comparisons/`, `tables/`): stale
 files there are removed, so any other folder is refused.
@@ -1225,11 +1246,13 @@ nothing is written either until every file has passed (a refused value leaves th
   it existed) or `item_categories`. Run ids must be unique.
 - **Ground truth** (optional): `ground_truth.jsonl` from `bin/rails "receipts:export_ground_truth[DIR]"`
   (`app/services/ground_truth_export.rb`, `docs/domain.md` "Receipt ground truth"): every line as
-  schema version 2, with `prefilled_by`, `prefilled_model_version`, `categories_prefilled_by`,
+  schema version 2 (or 3, when present: version 3 adds the receipt's `adjustment_amount`, a money
+  string, and `adjustment_kind`, `discount`, `rounding` or null), with `prefilled_by`, `prefilled_model_version`, `categories_prefilled_by`,
   `items_known`, `categories_known`, `qr_check`, `check_outcome` and a `document` whose items and
   receipt carry `category_slug`. Unknown keys are ignored. A line without `categories_known` (an
   older export) has categories when its document carries any slug. A line without an `ingest_id` is
   counted and skipped.
+- **Receipt lists** (optional): the exclusion list and the sideways list ("Guards" below).
 
 **Adding a run** is writing a run folder (`evaluation.ocr_run`, or the item categoriser) and
 running `make eval` again. Nothing else changes.
@@ -1237,7 +1260,9 @@ running `make eval` again. Nothing else changes.
 ### The item-category run format
 
 `run.json`: `"task": "item_categories"`, `run_id`, `backend`, `model_name`, `model_version`,
-`prompt_version` (or null), `git` (`sha`, `dirty`), `started_at`, `finished_at`, `counts` (whole
+`prompt_version` (or null), `ground_truth_sha256` and `excluded_sha256` (required: the SHA-256 of
+the `ground_truth.jsonl` the run was made from and of the exclusion list it was made with, "Guards";
+the harness refuses a run whose digest is missing or is not the current one's, naming the run id), `git` (`sha`, `dirty`), `started_at`, `finished_at`, `counts` (whole
 numbers by name), `seconds_per_item`, `cost_usd`, `scores_calibrated` (true when the scores were
 calibrated, for example on a validation set; false when they are raw; absent or null when not
 known), `sources` (any `source` values its lines use besides `memory`, `model`, `decision` and
@@ -1319,17 +1344,26 @@ the label memory suggested is left out of it.
 ### OCR metrics
 
 Per receipt, then summed per segment. A prediction line `skipped` is not scored; `parse_failed` and
-`error` count as wrong (no fields, no items).
+`error` count as wrong (no fields, no items). A line of a receipt on the exclusion list is not
+scored either (`counts.excluded_listed`).
+
+**The five header metrics** (date, time, total, fiscal number, receipt number) are scored only
+against the receipt's QR fields, which no model and no person typed. A header value typed by a
+person in a ground-truth record is never the reference for them: a typed date or total can carry
+the very slip the metric is meant to find, and it may have been pre-filled by a model. The one place
+a typed total is used is the sum check (`items_sum_to_total`) of a receipt that has no QR total,
+and there the pre-fill rule applies as for every other ground-truth value.
 
 | Key | Definition |
 | --- | --- |
 | `fields.date`, `.time`, `.total`, `.fiscal_number`, `.receipt_number` | exact match with the QR field (time to the minute, Kyiv time), over receipts whose QR has it |
 | `merchant` | `text.normalise_merchant` equal on both sides (below), over receipts whose ground-truth merchant does not normalise to nothing |
 | `kind.accuracy`, `kind.confusion` | predicted `kind` (`none` for a missing or failed answer) against the ground truth's, else (no ground-truth kind, none left out by the pre-fill rule) `fiscal` for a receipt with a tax QR code; confusion counts truth by prediction |
-| `items.<variant>.precision`, `.recall`, `.f1_micro` | matched / predicted, matched / reference, 2 matched / (predicted + reference), each summed over receipts with item ground truth |
+| `items.<variant>.precision`, `.recall`, `.f1_micro` | matched / predicted, matched / reference, 2 matched / (predicted + reference), each summed over receipts with item ground truth; the reference items are the record's real items, its rounding and whole-receipt discount lines left aside ("Guards") |
 | `items.<variant>.f1_macro` | the mean of per-receipt F1 over the same receipts (with no item on either side: 1 when the backend answered, such as a card slip read right, 0 when it failed) |
 | `items.cer_normalised`, `items.cer_plain` | over `main`-matched pairs: the sum of edit distances over the sum of reference name lengths, on normalised names, and on names with only NFC and collapsed spaces (raw: case and look-alike letters count; below) |
-| `items_sum_to_total` | the predicted amounts add up exactly (decimals) to the QR total, else the ground truth's total; card slips are not counted |
+| `items.unit_price_match`, `items.quantity_match` | over `main`-matched pairs whose reference item has the value (a readable decimal): the share whose predicted value is the same decimal (`1` equals `1.000`); a reference item without it is not in the denominator; not part of F1 |
+| `items_sum_to_total` | the predicted amounts add up exactly (decimals) to the QR total, else the ground truth's total, or to that total less the receipt's adjustment ("Guards"); card slips are not counted; `counts.receipts_with_adjustment` counts the receipts where a non-zero adjustment was used |
 | `parse_failed` | the share of `parse_failed` lines; `errors`, `repaired` are counts |
 | `seconds_per_receipt` | mean, median, 90th percentile (nearest rank) over `ok` and `parse_failed` lines |
 | `cost_usd` | hosted runs: `evaluation.common.cost_summary` (dollars per receipt and per 1,000) |
@@ -1338,6 +1372,7 @@ Each metric carries `value`, `ci95`, `numerator` and `denominator`.
 
 Segments: `all`; `fiscal`, `card_slip`, `kind_unknown` (the ground truth's kind, pre-fill ignored,
 else `fiscal` for a receipt with a tax QR code: the same for every run); `one_photo`, `multi_photo`;
+`sideways` and `upright` (on the sideways list or not; both null when no list was read);
 `crop_failed` (a run with crops: a receipt for which a full photo was sent; null without crops).
 
 **Names** (`evaluation/text.py`, the one place), in this order: (1) NFKC and case folding; (2)
@@ -1437,7 +1472,10 @@ among those the highest total score: an extra prediction can never take a match 
 Rows are the items of the reference record (`GroundTruth.categories`) of every receipt the run has
 a line for; an item with a null `category_slug` is not scored (`unlabelled_items`); an item with no
 line counts as wrong (label `_none`, confidence 0); a line for another record or position is not
-scored (`unmatched_lines`); a predicted slug not in the `group/category` form, or that no
+scored (`unmatched_lines`); a rounding or whole-receipt discount line is never a row
+(`adjustment_lines`; a line for its position is ignored, not unmatched, and its slug is no label);
+a receipt on the exclusion list is not scored (`receipts_excluded_listed`); a predicted slug not in
+the `group/category` form, or that no
 ground-truth record uses, becomes `_other` (a model's free text never becomes a label). Card slips are scored
 apart (`card_slips`: receipts, accuracy, top-3 accuracy of the receipt's category). The metrics are
 `categoriser.metrics`': `headline` (macro-F1, the main one, over categories that are a true label
@@ -1472,6 +1510,98 @@ The `memory` source answers from earlier bookings of the same text, which may in
 whose category became the ground truth; its share correct is an upper bound, so read it apart
 (`by_source`) and say so next to it.
 
+### Guards
+
+`evaluation/guards.py` holds the rules fixed before the first full run (reasons:
+`docs/decisions/0019-evaluation-guards.md`).
+
+**The exclusion list** (`--excluded FILE`, `make eval EXCLUDED_FILE=...`; default
+`~/Documents/money_bin_data/eval/excluded_receipts.txt`): receipts no run is scored on and that
+give no ground truth (an unreadable photo, a receipt that is not one, a duplicate). One receipt per
+line, the id, white space and a reason; `#` starts a comment, blank lines are skipped:
+
+```text
+# receipts left out of every evaluation
+rcpt_000123  the photo is cut off at the bottom
+rcpt_000456  a duplicate of another receipt
+```
+
+**The sideways list** (`--sideways FILE`, `SIDEWAYS_FILE`; default
+`~/Documents/money_bin_data/eval/sideways_receipts.txt`): one id per line, the receipts photographed
+sideways; it gives the OCR segments `sideways` and `upright`.
+
+A malformed id, a missing reason, a repeated id or a listed id that is not in the receipt set stops
+the harness, `ocr_fields` and the category runner with an error that names the file and the line (or
+a count), never the line's content; `combine` and `calibrate` read no receipt set, so they do not
+check the ids. A default file that does not exist means no list (said on the console); a file named
+explicitly must exist, and a path that is there but is not a regular file (a folder) is an error
+either way. Files are read as UTF-8 with an optional byte-order mark. A listed receipt's prediction lines are not scored
+(`counts.excluded_listed`, `receipts_excluded_listed`), its ground-truth records are dropped
+(`inputs.ground_truth.excluded_listed`), so they feed neither the kind segment nor the label set,
+and the category runner, `combine` and `calibrate` drop it before anything else. `index.json`
+records how many receipts each list holds (`inputs.excluded_receipts`, `inputs.sideways_receipts`,
+null without a sideways list): counts only, never a digest of a list (a short list of ids could be
+found from its digest) and never a reason. `inputs.receipt_set_receipts` and
+`inputs.receipt_set_with_qr` describe the receipt set as read, listed receipts included.
+
+**Rounding and whole-receipt discounts are not items.** A receipt's total is its items plus a
+receipt-level adjustment: a kopeck rounding ("Округлення") or a discount on the whole receipt
+("Знижка"). A ground-truth document carries it as an item line named exactly one of those two words
+(surrounding spaces ignored, case counts) or, from document version 3, as `adjustment_amount`;
+both are added up on purpose (a null or unreadable amount counts as 0): the app's total is items
+plus adjustment, and in a record that still has a named line that line is one of the items there. `guards.split_items` gives the real
+items with their positions in the document (never renumbered, so an item-category line still points
+at the same item) and the adjustment. Item matching, precision, recall, F1, both CER figures and
+`reference_items` use the real items only; such a line is never a category row; the category runner
+neither sends it nor teaches it to the label memory. A *predicted* line with such a name stays a
+predicted item. For a rounding line that is the model's error: prompt v1 tells it to leave rounding
+out. A "Знижка" line is another matter: to the prompt it is the discount of the item above it, and
+the post-processing folds a negative discount line into that item, so a whole-receipt discount
+usually ends up as the discount of the last predicted item. The reference keeps that item at its
+printed price, so the `strict` matching misses it (the `main` one may still match it, the amounts
+being close), while the sum check hits the total directly.
+
+**The sum check takes either target.** `items_sum_to_total` is a hit when the predicted amounts add
+up exactly to the total (the QR total, else the ground truth's), or to that total less the
+receipt's adjustment. A model that leaves the adjustment out (as the prompt asks of a rounding
+line, and as folding a discount into an item amounts to) and one that lists it as an item are both
+right; only a wrong item amount, a missing or an invented item fails it.
+The adjustment is ground truth like the items: it comes from the record `GroundTruth.items` chooses
+for the run, with the same exclusions, precedence and pre-fill rule, and where no record counts for
+the run (none, or one pre-filled by the run's model) the receipt is checked against the total
+alone, like a receipt without ground truth (`ocr_scoring.sum_adjustment`, the one place this is
+decided). `counts.receipts_with_adjustment` counts the scored receipts whose ground truth for the
+run had a non-zero adjustment, whether or not it made the hit.
+
+A known limit: a tax-service (`dps_xml`) record comes first in the precedence and carries no
+adjustment (the app's reader does not read a register's rounding or receipt-level discount), so on
+a receipt that has such a record the sum check uses the total alone, even when a person's record of
+the same receipt has an adjustment. On the pilot runs (20 receipts) the rule changes nothing: 6 of the 20 receipts have a
+ground-truth record (as of 2026-11-29) and none of those records has an adjustment, so the pilot's sum figures
+are the same under the old rule and the new one.
+
+**Unit price and quantity** (`unit_price_match`, `quantity_match`, in `items` and
+`items_checked_only`): see the table above. They say whether a matched item's numbers were read
+right, which F1 (names and amounts) does not; they are reported beside F1, never folded into it.
+
+**A category run is tied to one export.** Positions are indices into one export's item lists, and
+an export made after a correction (a deleted adjustment line, a reordered item) moves them, so an
+older run would be scored against the wrong items. The runner and `combine` write
+`ground_truth_sha256` (the SHA-256 of the `ground_truth.jsonl` they read) into `run.json`;
+`--verify`, `combine` and `calibrate` refuse an input made from another export, and the harness
+refuses an item-category run whose digest is missing or is not the export's, naming the run id (and
+says so when there is no `ground_truth.jsonl` at all).
+
+**And to one exclusion list.** A run made with `--memory` or `--examples` before a receipt was
+listed has learned that receipt's labels; a run made with a receipt listed has no line for it if it
+is unlisted later. So the runner and `combine` also write `excluded_sha256`: the SHA-256 over the
+sorted excluded ids, one per line (`guards.excluded_sha256`; editing a reason changes nothing, and
+no list is the digest of the empty text). It stays in the private run folder, never in
+`eval/results/`. `--verify`, `combine` and `calibrate` refuse an input made with another list, and
+the harness refuses an item-category run whose `excluded_sha256` is missing or is not the current
+list's. OCR runs are not affected by either digest. So the category runs are made after both the
+export and the exclusion list are final.
+
 ### Intervals and comparisons
 
 Every headline metric has a 95% percentile bootstrap interval from resampling receipts (whole
@@ -1493,7 +1623,8 @@ backend whose name sorts first).
 ### Outputs
 
 `eval/results/` (`index.json`, `runs/<run id>.json`, `comparisons/<A>__vs__<B>.json`,
-`tables/*.md` and `*.csv`: OCR fields by run, by segment, OCR items by run, local against hosted,
+`tables/*.md` and `*.csv`: OCR fields by run, by segment (`sideways` and `upright` rows with a
+sideways list), OCR items by run (with unit price and quantity), local against hosted,
 full against cropped photos, other OCR comparisons, item categories by run, item categories by
 source, calibration (the reliability table), the auto-accept table, item-category comparisons). Files there that a run did not write are removed. Keys are sorted,
 floats rounded to 6 places in JSON; tables have fixed rounding (one decimal for percentages and
@@ -1511,7 +1642,8 @@ written only with `--diagnostics DIR`, which must be outside any git repository 
 The console prints aggregates only.
 
 `evaluation.ocr_fields` still scores one run quickly against the QR codes; the harness is what the
-results chapter uses.
+results chapter uses. The structure of the files is versioned (`results_version`, 3 since the
+guards).
 
 ## Code layout
 

@@ -10,7 +10,13 @@ Inputs: the ground-truth export (`bin/rails "receipts:export_ground_truth[DIR]"`
 items carry `category_slug` in its newer schema, null when unknown), the
 receipt set (only its receipts are run), and the candidate categories as the
 app sends them (`bin/rails "categories:export_items[FILE]"`). Per receipt the
-record of a person (`manual`) is preferred to an imported one.
+record of a person (`manual`) is preferred to an imported one. Receipts on the
+exclusion list (`--excluded`, default
+`~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
+`evaluation.guards`) are dropped first: never sent, never learned by the label
+memory. A receipt's rounding or whole-receipt discount line (`guards.split_items`)
+is not an item: it is neither sent nor learned, and the other items keep their
+positions.
 
 Each receipt's items are categorised together, in one call, as in the app.
 With `--memory` the label memory goes first, as in the app: receipts are taken
@@ -30,7 +36,11 @@ The run folder `OUT/<run id>/` gets:
   revision, prompt version (`prompt_versions`: the answers' own, by count),
   categories version, `combined_from` when another categoriser shaped the
   answers (the label memory that supplied examples, a verified run's
-  categorisers), git commit, whether the scores
+  categorisers), `ground_truth_sha256` (the digest of the export read: the
+  positions point into its item lists) and `excluded_sha256` (the digest of the
+  exclusion list's ids: the memory and the examples learned every receipt not on
+  it); the evaluation harness refuses a run made from another export or with
+  another list. Then the git commit, whether the scores
   are calibrated, counts, timings and, for a hosted backend, the cost.
 
 With `--backend decisions` (a decision model on OpenRouter, `DECISIONS_MODEL`
@@ -39,7 +49,8 @@ alone), `--max-questions N` (questions per request), `--examples K` (up to K
 similar items already labelled in EARLIER receipts, from the label memory's
 store, shown to the model as examples) and `--verify RUN_DIR` (instead of
 categorising, check the candidates another run gave each item: one yes/no
-question per candidate, its probability the new score). Only item names and
+question per candidate, its probability the new score; the verified run must
+have been made from the same export and with the same exclusion list). Only item names and
 the category text are sent (`app.categorise.decisions`).
 
 The folder must be outside any git repository (item names are receipt
@@ -67,6 +78,7 @@ from app.categorise.decisions import DecisionsCategoriser
 from app.categorise.prompt import PROMPT_VERSION, CategoryOption, categories_version
 from app.config import Settings
 from app.decimals import exact_sum, wide_context
+from evaluation import guards
 from evaluation.common import (
     UsageError,
     cost_summary,
@@ -78,7 +90,7 @@ from evaluation.common import (
     write_private_json,
 )
 from evaluation.label_memory import PRIOR_AGREEING, PRIOR_DISAGREEING, LabelMemory
-from evaluation.ocr_run import _open_private, git_commit, make_run_dir, read_ids, run_id_for
+from evaluation.ocr_run import _open_private, git_commit, make_run_dir, run_id_for
 
 TASK = "item_categories"
 # Per-item shares of a call's cost are rounded to this; run.json keeps the exact total.
@@ -129,6 +141,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--ids", type=Path, help="a file with one receipt id per line")
     parser.add_argument("--limit", type=int, help="at most this many receipts")
+    parser.add_argument(
+        "--excluded",
+        type=Path,
+        help="receipts to leave out, 'rcpt_NNNNNN reason' per line "
+        f"(default: {guards.DEFAULT_EXCLUDED} when it exists)",
+    )
     decisions = parser.add_argument_group("--backend decisions")
     decisions.add_argument("--strategy", choices=("flat", "two-stage"), default="flat")
     decisions.add_argument("--no-receipt-context", action="store_true", help="send each item alone")
@@ -166,19 +184,31 @@ def _text(value: Any) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
 
-def read_ground_truth(path: Path) -> list[Receipt]:
+def read_ground_truth(path: Path, excluded: frozenset[str] = frozenset()) -> list[Receipt]:
     """One receipt per ingest id, from the preferred record that gives items.
 
     A record that gives categories (`categories_known`) is preferred, then a person's
     (`manual`) to an imported one. Item labels are read only from a record with `categories_known`.
+    The receipts in `excluded` are dropped before anything else; adjustment lines are not items.
     """
+    return read_ground_truth_counted(path, excluded)[0]
+
+
+def read_ground_truth_counted(
+    path: Path, excluded: frozenset[str] = frozenset()
+) -> tuple[list[Receipt], int]:
+    """`read_ground_truth`, and how many receipts it dropped for being in `excluded`."""
     if not path.is_file():
         raise UsageError(f"ground-truth file not found: {path}")
     chosen: dict[str, tuple[tuple[int, int], dict[str, Any], str | None]] = {}
+    dropped: set[str] = set()
     for line in read_jsonl(path):
         ingest_id = line.get("ingest_id")
         document = line.get("document")
         if not isinstance(ingest_id, str) or not isinstance(document, dict):
+            continue
+        if ingest_id in excluded:
+            dropped.add(ingest_id)
             continue
         if line.get("items_known") is not True:
             continue
@@ -190,7 +220,7 @@ def read_ground_truth(path: Path) -> list[Receipt]:
     receipts = []
     for ingest_id, ((unknown, _), document, prefilled) in chosen.items():
         items = []
-        for index, item in enumerate(document.get("items") or [], start=1):
+        for index, item in guards.split_items(document)[0]:
             if not isinstance(item, dict) or _text(item.get("name")) is None:
                 continue
             position = item.get("position")
@@ -208,7 +238,7 @@ def read_ground_truth(path: Path) -> list[Receipt]:
                     None if unknown else prefilled,
                 )
             )
-    return receipts
+    return receipts, len(dropped)
 
 
 def _time_order(receipt: Receipt) -> tuple[int, str, str]:
@@ -447,9 +477,15 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         raise UsageError("--out is inside a git repository; run folders hold receipt content")
     categories = tuple(read_categories(args.categories))
     in_set = {line["receipt_id"] for line in read_receipt_set(args.ingest.expanduser())}
-    ids = read_ids(args.ids) if args.ids else None
+    lists = guards.read_exclusions(args.excluded)
+    lists.check_in(in_set)
+    print(lists.describe_excluded(), file=out)
+    ids = guards.read_id_list(args.ids) if args.ids else None
+    ground_truth = args.ground_truth.expanduser()
+    export_sha256 = guards.export_digest(ground_truth)
+    in_ground_truth, excluded_receipts = read_ground_truth_counted(ground_truth, lists.excluded)
     receipts = select(
-        read_ground_truth(args.ground_truth.expanduser()),
+        in_ground_truth,
         in_set,
         ids=ids,
         all_receipts=args.all_receipts,
@@ -478,6 +514,10 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
             overrides["decisions_max_questions"] = args.max_questions
     proposals = read_proposals(args.verify) if args.verify else None
     verified = read_summary(args.verify) if args.verify else None
+    if verified is not None:
+        guards.check_made_with(
+            verified, export_sha256, lists.excluded_sha256, f"--verify: {args.verify.name}"
+        )
     try:
         settings = Settings(**overrides)
     except ValidationError as error:
@@ -556,6 +596,10 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         ),
         "prompt_versions": dict(sorted(prompt_versions.items())),
         "categories_version": categories_version(categories),
+        "ground_truth_sha256": export_sha256,
+        # The exclusion list the run was made with (`guards.excluded_sha256`): the harness,
+        # `--verify`, `combine` and `calibrate` refuse a run made with another one.
+        "excluded_sha256": lists.excluded_sha256,
         "score_kinds": dict(sorted(kinds.items())),
         "calibrated": bool(calibrated_calls) and all(calibrated_calls),
         "calibration": None
@@ -605,6 +649,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         "counts": {
             "receipts": counts["receipts"],
             "receipts_selected": len(receipts),
+            "receipts_excluded_listed": excluded_receipts,
             "items": counts["memory_items"] + counts["model_items"],
             "labelled_items": len(labels),
             "labels_outside_categories": sum(1 for label in labels if label not in slugs),
