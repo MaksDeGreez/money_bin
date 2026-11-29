@@ -8,8 +8,7 @@ Some receipts print, below the items, an amount that belongs to no item: a disco
 loyalty card, a coupon) or the register's rounding of the amount to a coin (cash totals are rounded to 10
 kopecks). The receipt's total is then the items' sum plus that amount. The app had no place for it, so a person
 labelling a receipt typed it as an item line named "Округлення" (rounding) or "Знижка" (discount), in the
-receipt's items and in its manual ground truth. In the real data (counts only) about a third of the manual
-ground-truth records carry such a line, all of them roundings so far, and none has a quantity or unit price.
+receipt's items and in its manual ground truth, where such lines got a category like any item.
 
 Those lines are wrong in three ways: they are scored as items by the OCR evaluation (a model that reads the
 rounding as an item gets credit, one that leaves it out is penalised for an item that is not one), they get a
@@ -55,6 +54,12 @@ share (a deposit returned is not discounted); a line that ends at exactly zero i
 when a line would go below zero. The lines then sum to items + adjustment: the amount of a new expense, and the
 figure a linked or already booked transaction's amount must equal (`TotalMismatch` otherwise, as before).
 
+The rule can refuse a booking another split would allow: when the adjustment takes almost the whole booked total
+(three lines of 1.00 with a discount of 2.99 leave 0.01), the kopecks left after the shares can take the largest
+line below zero, and the booking is refused although some split exists. The refusal says so. This is accepted: a
+receipt whose discount leaves a few kopecks is rare and is corrected by hand, and a rule that searched for any
+split that fits would be harder to explain and to check than the one used.
+
 Why in proportion: a discount on the whole receipt lowers what each category cost, and the reports per category
 should say so; a rounding of a few kopecks barely moves anything either way. Rejected: the whole adjustment on
 the largest line (simple, but a large discount would make one category look cheaper than it was and the others
@@ -84,7 +89,7 @@ manual record changes only by saving it again": what the person read is the same
 changes, and asking a person to re-save every record would ask them to confirm a diff they did not make.
 
 It refuses the whole receipt (both copies untouched, the reason in the report) when either copy breaks a rule
-about the line: more than one such line, an amount that is null or unreadable, a quantity, a unit price or a
+about the line: a card slip (first), more than one such line, an amount that is null or unreadable, a quantity, a unit price or a
 discount on the line, an adjustment already there, no other item left, a card slip, a rounding beyond ±0.10, a
 discount that is not negative, or a converted copy that would not be valid. A refused receipt is for a person
 to look at; converting half of it would make the two copies disagree in a way nobody chose. A receipt that is
@@ -92,7 +97,11 @@ booked, not `extracted`, or has OCR queued, running or held in a batch keeps its
 changes through "Accept again" only, and OCR is about to replace the items), while its ground truth is still
 converted: the ground truth is what the evaluation reads, and it is not booked. A line of amount zero is just
 removed. A tax-service record with such a line is reported and never changed (it is what the file says). The
-report file stays outside git (it lists amounts); the console says counts and receipt ids only.
+report file stays outside git (it lists amounts) and is written as the run goes: each receipt's line is flushed
+before its transaction commits, and the file is never removed, so a run that stops partway leaves a true record
+of what moved. The console says counts and receipt ids only. Names that are like the two but not exactly them
+(another case, punctuation, look-alike letters) are never converted, only listed as near misses: guessing would
+move an item that may really be one.
 
 ### The migration's rollback refuses
 

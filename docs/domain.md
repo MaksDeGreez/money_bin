@@ -1624,7 +1624,9 @@ or version of a family is another model; a name it cannot place leaves the recor
 
 A receipt page with a `dps_xml` record shows it next to the photos: its header and items beside the
 receipt's saved values (items paired by their place in the list; categories and `is_return` left out, the
-file has neither), each difference marked, and "Matches the print" / "Differs from the print" with an
+file has neither, and the receipt's adjustment too: the import never reads a register's rounding, so the record
+always says none, and marking that as a difference would invite a correct record to be called wrong), each
+difference marked, and "Matches the print" / "Differs from the print" with an
 optional note (`Receipts::GroundTruthChecksController`: `POST` and `DELETE /receipts/:id/ground_truth_check`).
 A checked record can be checked again (the new outcome and note replace the old ones) or forgotten. A check
 is about the content the person looked at: the page carries the record's `content_version` (a digest of the
@@ -1699,7 +1701,9 @@ and `categories_prefilled_by` the evaluation applies the pre-fill rule. `qr_chec
 (`agrees`, `disagrees`, `unverifiable`, `no_qr`), so a record that QR values loaded or changed later
 contradict is marked and the evaluation can leave it out. The evaluation harness (`make eval`, `docs/decisions/0014-evaluation-harness.md`) reads this file: it leaves out a `dps_xml` record that `disagrees` and any record checked as `differs`, prefers `dps_xml` to `manual`, and leaves a record out of a run whose model pre-filled it (`prefilled_by`, `prefilled_model_version`; names are mapped to a model identity in `ml/evaluation/models.py`, so a local quantised build and the hosted id of the same model are one model, and an unknown name leaves the record out). It refuses a folder inside a git repository, creates it readable by the
 owner only and writes the file with mode 0600 through a new temporary file (exclusive, never through a
-link; `PrivateFolder.write_file`, shared with the conversion below); it prints the count only.
+link; `PrivateFolder.write_file`); it prints the count only. The folder is resolved once with filesystem
+semantics (`PrivateFolder.resolve`: links followed, `..` taken from the real folder), and the path checked is the
+path written to, so `<link>/../out` cannot reach into a checkout the link points into.
 
 ### Converting adjustment lines
 
@@ -1720,19 +1724,32 @@ in its items or in a ground-truth record:
   same, only where the amount sits changes;
 - a line whose amount is exactly zero is removed and sets no adjustment;
 - **the whole receipt is refused** (both copies left as they are, the reason in the report) when either copy
-  breaks a rule about the line, also a copy that would otherwise be skipped: more than one such line, an amount
-  that is null or unreadable, a quantity, a unit price or a non-zero discount on the line, an adjustment already
-  there, no other item left, a card slip, a rounding beyond ±0.10, a discount that is not negative; or when the
-  converted copy would not be valid;
-- **only the receipt copy is skipped** (the ground-truth copy is still converted, and the report says so) when
-  the receipt is booked (`reviewed`), not `extracted`, or has OCR queued, running or held in a batch: a booked
-  receipt changes only through "Accept again", and OCR is about to replace the items anyway;
+  breaks a rule about the line, also a copy that would otherwise be skipped: a card slip (checked first, so a
+  slip with a line of zero is refused too), more than one such line, an amount that is null or unreadable, a
+  quantity, a unit price or a non-zero discount on the line, an adjustment already there (the record's amount
+  compared as a decimal), no other item left, a rounding beyond ±0.10, a discount that is not negative; or when
+  the converted copy would not be valid;
+- **only the receipt copy is skipped** when the receipt is booked (`reviewed`), not `extracted`, or has OCR
+  queued, running or held in a batch: a booked receipt changes only through "Accept again", and OCR is about to
+  replace the items anyway. Its ground-truth copy is still converted (outcome "ground truth converted, the
+  receipt copy skipped"); when the record has nothing to convert (it was converted by an earlier run), the
+  outcome is "receipt copy skipped, nothing to convert in the record";
+- **near misses:** a name that is not exactly one of the two but has the same `ItemName.key` (another case, stray
+  punctuation, Latin look-alike letters) is never converted, by design: guessing would move an item that may be
+  one. Such receipts are listed under their own heading in the report (where, and the name) and counted on the
+  console, for a person to correct by hand;
 - a `dps_xml` record with such a line is reported and never changed. Copies whose amounts or kinds differ are
   each converted by their own values, and the report notes the difference;
-- the report folder must be outside every git repository; the report, `adjustment-conversion-<UTC
-  time>[-dry-run].txt`, mode 0600, is opened before anything is written and lists per receipt its id, what
-  moved with its amount and kind, or the reason. The console prints counts and receipt ids only, and the SQL
-  log is silenced while it runs (the documents hold item names). A second run finds nothing left to convert.
+- the report folder must be outside every git repository (checked on the path as the filesystem resolves it,
+  links and `..` included, and written to that same path). The report, `adjustment-conversion-<UTC
+  time>-<random>[-dry-run].txt`, mode 0600, is created under that final name, exclusively, before any receipt is
+  touched; a folder that cannot be created or a file that cannot be stops the task with nothing converted. Each
+  receipt's line (its id, what moved with its amount and kind, or the reason) is written and flushed before that
+  receipt's transaction commits, and nothing deletes the file: a run that stops partway leaves the record of what
+  it did, ending with a line that says the run did not finish. The console prints counts and receipt ids only,
+  and the SQL log is silenced while it runs (the documents hold item names). A second run changes nothing: what
+  was converted has no line left, and the receipts that were skipped, refused, only reported or near misses are
+  found and reported again, unchanged.
 
 ## Reports
 
