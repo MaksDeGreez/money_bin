@@ -56,6 +56,21 @@ module Api
         assert_no_floats(json)
       end
 
+      test "a receipt's adjustment is a decimal string with its kind, in the list and alone; items_total stays the items' sum" do
+        receipt = receipts(:corner_receipt)
+        receipt.update_columns(total: BigDecimal("152.47"), adjustment_amount: BigDecimal("-0.03"), adjustment_kind: "rounding")
+
+        api_get api_v1_receipt_path(receipt)
+        assert_api_conform(200)
+        assert_equal [ "152.47", "152.50", "-0.03", "rounding" ], json.values_at("total", "items_total", "adjustment_amount", "adjustment_kind")
+
+        api_get api_v1_receipts_path
+        assert_api_conform(200)
+        listed = json["receipts"].find { |row| row["id"] == receipt.id }
+        assert_equal [ "-0.03", "rounding" ], listed.values_at("adjustment_amount", "adjustment_kind")
+        assert_no_floats(json)
+      end
+
       test "a card slip carries its category, suggestion and confidence, in the list and alone" do
         slip = receipts(:corner_receipt)
         slip.items.delete_all

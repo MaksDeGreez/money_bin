@@ -313,6 +313,31 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     assert_equal before, record.reload.attributes
   end
 
+  test "the record carries the receipt's adjustment, and a changed adjustment is a change to confirm" do
+    saved, = label(categorised_form(total: "152.47", adjustment_amount: "-0.03", adjustment_kind: "rounding"))
+    assert saved
+    assert_equal [ "-0.03", "rounding" ], record.document.values_at("adjustment_amount", "adjustment_kind")
+    assert_equal "152.50", record.document["items"].sum { |item| BigDecimal(item["amount"]) }.then { |sum| JsonFormat.money(sum) }
+
+    saved, review = label(categorised_form(adjustment_amount: "-0.05", adjustment_kind: "rounding"))
+    assert_not saved
+    assert review.confirmation_needed?
+    assert_includes review.ground_truth.diff.fields, "adjustment_amount"
+  end
+
+  test "a record stored in an older version that says the same is unchanged: nothing is rewritten" do
+    assert label.first
+    stored = record
+    v2 = stored.document.except("adjustment_amount", "adjustment_kind")
+    stored.update_columns(schema_version: 2, document: v2)
+    before = stored.reload.attributes
+
+    saved, review = label
+    assert saved
+    assert_equal :unchanged, review.ground_truth.status
+    assert_equal before, record.attributes, "still version 2, the same document and updated_at"
+  end
+
   test "replacing a checked manual record clears the check" do
     assert label.first
     record.record_check!(matches: true)

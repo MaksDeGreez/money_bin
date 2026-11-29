@@ -216,6 +216,62 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
     assert_nil @receipt.reload.category_id
   end
 
+  # --- The adjustment -------------------------------------------------------------------------------------
+
+  test "the adjustment is saved with its kind; blank is none, and a zero clears the kind" do
+    assert review(form(total: "152.47", adjustment_amount: "-0,03", adjustment_kind: "rounding")).call
+    assert_equal [ BigDecimal("-0.03"), "rounding" ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+    assert @receipt.items_match_total?
+
+    assert review(form(@receipt, adjustment_amount: "0.00", adjustment_kind: "rounding")).call
+    assert_equal [ BigDecimal("0"), nil ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+
+    @receipt.update!(adjustment_amount: "-1.00", adjustment_kind: "discount")
+    assert review(form(@receipt.reload, adjustment_amount: "", adjustment_kind: "discount")).call
+    assert_equal [ BigDecimal("0"), nil ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind)
+  end
+
+  test "an adjustment without a kind, a rounding beyond 0.10 and a positive discount are field errors; the typed values stay" do
+    { [ "-0.05", "" ] => [ :adjustment_kind, "must be chosen for an adjustment (a discount or a rounding)" ],
+      [ "0.15", "rounding" ] => [ :adjustment_amount, "must be within ±0.10 for a rounding" ],
+      [ "5.00", "discount" ] => [ :adjustment_amount, "must be negative for a discount (it takes money off the receipt)" ],
+      [ "-0.055", "rounding" ] => [ :adjustment_amount, "must have at most 2 decimal places (it is never rounded)" ],
+      [ "a lot", "discount" ] => [ :adjustment_amount, MoneyInput::MESSAGE ] }.each do |(amount, kind), (field, message)|
+      result = review(form(adjustment_amount: amount, adjustment_kind: kind))
+
+      assert_not result.call, amount
+      assert_includes result.form_receipt.errors[field], message, amount
+      assert_equal amount, result.form_receipt.read_attribute_before_type_cast("adjustment_amount"), "the typed value stays"
+      assert_equal [ BigDecimal("0"), nil ], @receipt.reload.values_at(:adjustment_amount, :adjustment_kind), amount
+      assert_equal 0, @receipt.lock_version
+    end
+  end
+
+  test "saving a receipt as a card slip clears its adjustment" do
+    @receipt.update!(adjustment_amount: "-0.05", adjustment_kind: "rounding")
+    params = form(@receipt.reload, kind: "card_slip", category_id: categories(:groceries).id.to_s, remove_items: "1",
+      adjustment_amount: "-0.05", adjustment_kind: "rounding")
+
+    assert review(params).call
+    assert @receipt.reload.card_slip?
+    assert_equal [ BigDecimal("0"), nil ], @receipt.values_at(:adjustment_amount, :adjustment_kind)
+  end
+
+  test "accept books the saved adjustment, and a stale form with one is refused" do
+    stale = form(adjustment_amount: "-0.50", adjustment_kind: "discount")
+    params = form(total: "152.00", adjustment_amount: "-0.50", adjustment_kind: "discount", account_id: accounts(:card_uah).id.to_s,
+      shown_candidate_ids: "", shown_linked_ids: "", shown_exact_ids: "")
+    result = review(params, intent: "accept")
+
+    assert result.call, -> { result.form_receipt.errors.full_messages.to_sentence }
+    assert_equal BigDecimal("-152.00"), result.transaction.amount
+
+    stale_result = review(stale, intent: "accept")
+    assert_not stale_result.call
+    assert stale_result.conflict?
+    assert_equal "-0.50", stale_result.form_receipt.read_attribute_before_type_cast("adjustment_amount")
+  end
+
   # --- Stale forms and receipts that may not be edited -------------------------------------------------------
 
   test "a form rendered before another save is refused and nothing is written; the typed values stay" do
