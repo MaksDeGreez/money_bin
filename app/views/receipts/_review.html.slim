@@ -26,6 +26,7 @@ ruby:
   fill = (ground_truth_fill_data(dps_record) if dps_record && editable && !receipt.reviewed?)
   suggestions = item_suggestions_shown?
   slip_suggestion = (form_receipt.suggested_category if suggestions)
+  warnings = Receipt::ReviewWarnings.new(form_receipt, items)
 section.review-panel id=dom_id(receipt, :data) aria-label="Receipt review"
   = render "receipts/ocr_state", receipt: receipt
   = render("receipts/suggestions_state", receipt:, filter:)
@@ -175,6 +176,7 @@ section.review-panel id=dom_id(receipt, :data) aria-label="Receipt review"
               = ui_icon "check-check"
               span Accept suggestions
       p.text-xs.text-ink-muted.mt-1 role="status" data-receipt-review-target="suggestionStatus"
+      = render "receipts/review_warnings", warnings:
       .line-editor.mt-3
         .line-editor-head.line-row-receipt aria-hidden="true"
           span Name
@@ -186,7 +188,7 @@ section.review-panel id=dom_id(receipt, :data) aria-label="Receipt review"
           span
         div data-line-items-target="body"
           - items.each_with_index do |item, index|
-            = render "receipts/item_row", f:, item:, index:, label: "row #{index + 1}"
+            = render "receipts/item_row", f:, item:, index:, label: "row #{index + 1}", warnings: warnings.for(index)
         template data-line-items-target="template"
           = render "receipts/item_row", f:, item: ReceiptItem.new(discount: 0), index: "NEW_ROW", label: "new row"
       = ui_button variant: :ghost, size: :sm, class: "mt-2", data: { action: "line-items#add", line_items_target: "addButton" } do

@@ -378,6 +378,8 @@
   .line-editor-head { @apply hidden gap-2 px-0.5 pb-1 text-xs font-medium uppercase tracking-wider text-ink-muted; }
   .line-row { @apply grid items-start gap-2 border-b border-hairline py-2; }
   .line-row-errors { @apply text-xs text-danger-display; grid-column: 1 / -1; }
+  /* A warning under a row (Receipt::ReviewWarnings): never a block */
+  .line-row-warning { @apply rounded-sm bg-signal-faded px-2 py-1 text-xs text-ink-display; grid-column: 1 / -1; }
   .line-suggestion { @apply mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted; }
 
   .line-row-receipt { grid-template-columns: repeat(4, minmax(0, 1fr)) 2.25rem; }

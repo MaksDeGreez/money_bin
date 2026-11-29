@@ -1,0 +1,13 @@
+/ Above the items of the review form: what looks wrong in them (Receipt::ReviewWarnings), from the values the form
+/ shows. A warning, never a block; each row also carries its own note.
+- if warnings.any?
+  = render "ui/callout", tone: :signal, class: "mt-3" do
+    .space-y-2.text-sm role="status"
+      p
+        strong Check these lines.
+        |  Saving and accepting still work: these are warnings, not errors.
+      ul.list-disc.pl-5
+        - warnings.all.each do |warning|
+          li
+            span.font-medium = "Row #{warning.index + 1}#{" (#{warning.item.name})" if warning.item.name.present?}:"
+            =< warning.message
