@@ -15,7 +15,8 @@ answered are left out: they have their own rule. So are the receipts whose
 labels were chosen with this model's suggestions on screen (the ground truth's
 `categories_prefilled_by` names it, or is `source:unknown`): a person who takes
 confident suggestions makes them "right" by construction, which would inflate
-exactly the high scores a threshold uses.
+exactly the high scores a threshold uses. Labels a person reviewed after saving
+them (`categories_reviewed_at`) are kept: they are the person's own choice.
 
 The file goes to `--out` (default `~/Documents/money_bin_data/models/`), which
 must be outside any git repository; it holds numbers only, but it is fitted on
@@ -50,7 +51,7 @@ from evaluation.common import (
 )
 from evaluation.item_categories_run import (
     TASK,
-    prefilled_by_run,
+    labels_prefilled_by_run,
     read_ground_truth_counted,
 )
 
@@ -153,7 +154,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     labels = {
         (receipt.ingest_id, item.position): item.label
         for receipt in receipts
-        if not prefilled_by_run(receipt.categories_prefilled_by, summary)
+        if not labels_prefilled_by_run(receipt, summary)
         for item in receipt.items
         if item.label
     }

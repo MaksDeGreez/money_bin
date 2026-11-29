@@ -455,6 +455,26 @@ def test_no_item_is_scored_by_a_fit_on_its_own_or_a_later_receipt() -> None:
     assert by_receipt[5:] == [True] * 5
 
 
+def test_the_combiner_scores_reviewed_labels_whoever_pre_filled_them(
+    combo: dict[str, Any],
+) -> None:
+    lines = [json.loads(text) for text in combo["gt"].read_text(encoding="utf-8").splitlines()]
+    assert lines[9]["categories_prefilled_by"] == "model-b"
+    lines[9]["categories_reviewed_at"] = "2026-11-20T09:30:00+02:00"
+    combo["gt"].write_text("".join(json.dumps(g, ensure_ascii=False) + "\n" for g in lines))
+    sha = hashlib.sha256(combo["gt"].read_bytes()).hexdigest()
+    for run_dir in (combo["a"], combo["b"]):
+        meta = json.loads((run_dir / "run.json").read_text())
+        meta["ground_truth_sha256"] = sha
+        (run_dir / "run.json").write_text(json.dumps(meta))
+
+    summary = combine.run(
+        combine_args(combo, "--method", "cascade", "--thresholds", "0.95"), io.StringIO()
+    )
+    assert summary["counts"]["excluded_by_prefill"] == 0
+    assert summary["counts"]["scored_items"] == 30
+
+
 def test_the_combiner_refuses_bad_inputs(combo: dict[str, Any], tmp_path: Path) -> None:
     with pytest.raises(UsageError, match="needs --thresholds"):
         combine.run(combine_args(combo, "--method", "cascade"), io.StringIO())

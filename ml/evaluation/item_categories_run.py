@@ -119,6 +119,9 @@ class Receipt:
     # The categoriser whose suggestions were on the form when the labels were chosen (the record's
     # `categories_prefilled_by`), for the pre-fill rule; None when none was.
     categories_prefilled_by: str | None = None
+    # A person reviewed the labels after saving them (`categories_reviewed_at`): the pre-fill rule
+    # then leaves them out of no run (`labels_prefilled_by_run`).
+    categories_reviewed: bool = False
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -188,8 +191,10 @@ def read_ground_truth(path: Path, excluded: frozenset[str] = frozenset()) -> lis
     """One receipt per ingest id, from the preferred record that gives items.
 
     A record that gives categories (`categories_known`) is preferred, then a person's
-    (`manual`) to an imported one. Item labels are read only from a record with `categories_known`.
-    The receipts in `excluded` are dropped before anything else; adjustment lines are not items.
+    (`manual`) to an imported one. Item labels are read only from a record with `categories_known`,
+    and with them its `categories_prefilled_by` and whether a person reviewed them
+    (`categories_reviewed_at`; a line without the key is not reviewed). The receipts in `excluded`
+    are dropped before anything else; adjustment lines are not items.
     """
     return read_ground_truth_counted(path, excluded)[0]
 
@@ -200,7 +205,7 @@ def read_ground_truth_counted(
     """`read_ground_truth`, and how many receipts it dropped for being in `excluded`."""
     if not path.is_file():
         raise UsageError(f"ground-truth file not found: {path}")
-    chosen: dict[str, tuple[tuple[int, int], dict[str, Any], str | None]] = {}
+    chosen: dict[str, tuple[tuple[int, int], dict[str, Any], str | None, bool]] = {}
     dropped: set[str] = set()
     for line in read_jsonl(path):
         ingest_id = line.get("ingest_id")
@@ -216,9 +221,15 @@ def read_ground_truth_counted(
         rank = (0 if known else 1, SOURCE_PREFERENCE.get(str(line.get("source")), 9))
         if ingest_id not in chosen or rank < chosen[ingest_id][0]:
             prefilled = line.get("categories_prefilled_by")
-            chosen[ingest_id] = (rank, document, prefilled if isinstance(prefilled, str) else None)
+            reviewed = _text(line.get("categories_reviewed_at")) is not None
+            chosen[ingest_id] = (
+                rank,
+                document,
+                prefilled if isinstance(prefilled, str) else None,
+                reviewed,
+            )
     receipts = []
-    for ingest_id, ((unknown, _), document, prefilled) in chosen.items():
+    for ingest_id, ((unknown, _), document, prefilled, reviewed) in chosen.items():
         items = []
         for index, item in guards.split_items(document)[0]:
             if not isinstance(item, dict) or _text(item.get("name")) is None:
@@ -236,6 +247,7 @@ def read_ground_truth_counted(
                     _text(document.get("issued_at")),
                     tuple(items),
                     None if unknown else prefilled,
+                    not unknown and reviewed,
                 )
             )
     return receipts, len(dropped)
@@ -358,6 +370,15 @@ def prefilled_by_run(categories_prefilled_by: str | None, summary: dict[str, Any
         is not None
         for entry in entries
     )
+
+
+def labels_prefilled_by_run(receipt: Receipt, summary: dict[str, Any]) -> bool:
+    """Whether `receipt`'s labels may not score this run: `prefilled_by_run` on its
+    `categories_prefilled_by`, except for labels a person reviewed after saving them, which count
+    for every categoriser (as in `evaluation.truth.prefill_reason`)."""
+    if receipt.categories_reviewed:
+        return False
+    return prefilled_by_run(receipt.categories_prefilled_by, summary)
 
 
 def run_categorisers(summary: dict[str, Any]) -> list[str]:
