@@ -24,7 +24,8 @@ module DpsXml
       assert_equal(
         { "kind" => "fiscal", "merchant" => "Invented Trading LLC", "fiscal_number" => "4000000001",
           "receipt_number" => "A-1024", "issued_at" => "2026-10-03T18:40:12+03:00", "total" => "1250.40",
-          "currency" => "UAH", "card_last4" => nil, "is_return" => false, "category_slug" => nil },
+          "currency" => "UAH", "card_last4" => nil, "is_return" => false, "category_slug" => nil,
+          "adjustment_amount" => "0.00", "adjustment_kind" => nil },
         result.document.except("items")
       )
       assert_equal(

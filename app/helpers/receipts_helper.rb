@@ -148,6 +148,15 @@ module ReceiptsHelper
     review&.link_candidates || ReceiptLinkCandidates.new(review ? Receipt.includes(:items).find(receipt.id) : receipt)
   end
 
+  # What Receipt#booking_total is, as the label of its figure: a slip's total, the items' sum, or the items with
+  # the receipt's adjustment.
+  def receipt_booking_total_label(receipt)
+    if receipt.card_slip? then "Slip total"
+    elsif receipt.adjustment.zero? then "Items sum to"
+    else "Items with the adjustment sum to"
+    end
+  end
+
   # A candidate's date next to the receipt's: "same day", "1 day earlier", "2 days later".
   def receipt_link_distance(days)
     return "same day" if days.zero?
@@ -187,8 +196,10 @@ module ReceiptsHelper
   GROUND_TRUTH_FIELD_LABELS = {
     "kind" => "Kind", "merchant" => "Merchant", "fiscal_number" => "Fiscal number", "receipt_number" => "Receipt number",
     "issued_at" => "Date and time", "total" => "Total", "currency" => "Currency", "card_last4" => "Card digits",
-    "is_return" => "Return", "category_slug" => "Category"
+    "is_return" => "Return", "category_slug" => "Category", "adjustment_amount" => "Adjustment",
+    "adjustment_kind" => "Kind of adjustment"
   }.freeze
+  ADJUSTMENT_KIND_LABELS = { "discount" => "Discount", "rounding" => "Rounding" }.freeze
   GROUND_TRUTH_ITEM_LABELS = {
     "name" => "name", "quantity" => "quantity", "unit_price" => "unit price", "amount" => "amount",
     "discount" => "discount", "category_slug" => "category"
@@ -197,7 +208,8 @@ module ReceiptsHelper
   GROUND_TRUTH_FORM_FIELDS = {
     "kind" => "receipt_kind", "merchant" => "receipt_merchant_name", "issued_at" => "receipt_issued_at",
     "total" => "receipt_total", "currency" => "receipt_currency", "fiscal_number" => "receipt_fiscal_number",
-    "receipt_number" => "receipt_receipt_number", "card_last4" => "receipt_card_last4"
+    "receipt_number" => "receipt_receipt_number", "card_last4" => "receipt_card_last4",
+    "adjustment_amount" => "receipt_adjustment_amount", "adjustment_kind" => "receipt_adjustment_kind"
   }.freeze
 
   # What filled the form a manual record was corrected from, in words.
@@ -249,7 +261,7 @@ module ReceiptsHelper
       .select { |_, count| count.positive? }
     parts << "#{items.values.sum == 1 ? '1 item' : "#{items.values.sum} items"} (#{items.map { |what, count| "#{count} #{what}" }.join(', ')})" if items.any?
     parts << result.meta_changes.map { |key| Receipts::SaveGroundTruth::META_FIELDS.fetch(key) }.join(", ") if result.meta_changes.any?
-    summary = parts.any? ? "What changes: #{parts.join('; ')}." : "The document is the same; only its schema version changes."
+    summary = parts.any? ? "What changes: #{parts.join('; ')}." : "Nothing a person entered changes."
     return summary unless result.review_cleared?
 
     "#{summary} A category changed, so the categories-reviewed mark is cleared."
@@ -262,6 +274,7 @@ module ReceiptsHelper
     case key
     when "issued_at" then receipt_time(Time.iso8601(value))
     when "kind" then KIND_LABELS.fetch(value, value)
+    when "adjustment_kind" then ADJUSTMENT_KIND_LABELS.fetch(value, value)
     when "is_return" then value ? "Yes" : "No"
     else value.to_s
     end
@@ -270,7 +283,8 @@ module ReceiptsHelper
   end
 
   # What "Fill the form from the tax-service record" writes: each header field by its id (an unknown value
-  # empties the field, so nothing of the earlier answer stays) and the item rows, as the form takes them.
+  # empties the field, so nothing of the earlier answer stays), the adjustment included (the record's, so an
+  # adjustment typed before does not survive the fill), and the item rows, as the form takes them.
   def ground_truth_fill_data(record)
     document = record.current_document
     fields = GROUND_TRUTH_FORM_FIELDS.to_h do |key, id|

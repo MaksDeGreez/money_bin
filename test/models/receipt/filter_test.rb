@@ -134,7 +134,7 @@ class Receipt::FilterTest < ActiveSupport::TestCase
   test "the next receipt to label is found after one that just left the 'not labelled' filter" do
     receipt_ground_truths(:corner_manual).delete
     filter = Receipt::Filter.new(truth: "unlabelled")
-    ReceiptGroundTruth.create!(receipt: receipts(:market_receipt), source: :manual, schema_version: 2, items_known: false,
+    ReceiptGroundTruth.create!(receipt: receipts(:market_receipt), source: :manual, schema_version: ReceiptGroundTruth::SCHEMA_VERSION, items_known: false,
       prefilled_by: ReceiptGroundTruth::PREFILLED_BY_HAND, document: ReceiptGroundTruth::Document.blank)
     assert_equal receipts(:corner_receipt).id, filter.next_to_label(receipts(:market_receipt))
   end

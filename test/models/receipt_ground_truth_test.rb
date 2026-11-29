@@ -186,6 +186,10 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
   # --- Schema version 2: categories -------------------------------------------------------------------------
 
   def v2_document(**overrides)
+    ReceiptGroundTruth::Document.upgrade(document, 1).except("adjustment_amount", "adjustment_kind").merge(overrides.stringify_keys)
+  end
+
+  def v3_document(**overrides)
     ReceiptGroundTruth::Document.upgrade(document, 1).merge(overrides.stringify_keys)
   end
 
@@ -198,13 +202,15 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
       categories_known: true, prefilled_by: "stub-ocr", document: v2_document(items: [ v2_item ]), **attributes)
   end
 
-  test "a version 1 record stays valid and reads as version 2 with no categories, the stored document untouched" do
+  test "a version 1 record stays valid and reads as version 3 with no categories and no adjustment, the stored document untouched" do
     record = receipt_ground_truths(:market_dps)
     assert_equal 1, record.schema_version
     assert record.valid?
     upgraded = record.current_document
     assert_equal ReceiptGroundTruth::Document::KEYS.sort, upgraded.keys.sort
     assert_nil upgraded["category_slug"]
+    assert_equal "0.00", upgraded["adjustment_amount"]
+    assert_nil upgraded["adjustment_kind"]
     assert upgraded["items"].all? { |row| row.key?("category_slug") && row["category_slug"].nil? }
     assert_empty ReceiptGroundTruth::Document.problems(upgraded, categories_known: false)
     assert_not record.document.key?("category_slug"), "reading never rewrites the stored document"
@@ -215,8 +221,50 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
   test "each schema version has its own keys, and an unknown version is refused" do
     assert_includes document_errors(build(document: v2_document)), "has unknown keys (1)", "version 1 has no category_slug"
     assert_includes document_errors(manual(document: document)), "misses category_slug"
+    assert_includes document_errors(manual(document: v3_document(items: [ v2_item ]))), "has unknown keys (2)", "version 2 has no adjustment"
+    assert_includes document_errors(manual(schema_version: 3, document: v2_document(items: [ v2_item ]))),
+      "misses adjustment_amount, adjustment_kind"
+    assert manual(schema_version: 3, document: v3_document(items: [ v2_item ])).valid?
     assert_not build(schema_version: 3).valid?
-    assert_includes ReceiptGroundTruth::Document.problems(document, version: 3), "has an unknown schema version"
+    assert_includes ReceiptGroundTruth::Document.problems(document, version: 4), "has an unknown schema version"
+  end
+
+  test "the upgrade is a chain: version 1 to 2 to 3, each step adding its keys, the input left alone" do
+    v1 = document
+    v2 = ReceiptGroundTruth::Document.upgrade(v2_document(items: [ v2_item ]), 2)
+    assert_equal ReceiptGroundTruth::Document::KEYS.sort, ReceiptGroundTruth::Document.upgrade(v1, 1).keys.sort
+    assert_equal ReceiptGroundTruth::Document::KEYS.sort, v2.keys.sort
+    assert_equal [ "0.00", nil ], v2.values_at("adjustment_amount", "adjustment_kind")
+    assert_equal "groceries/groceries", v2["items"].first["category_slug"], "a version 2 document keeps its categories"
+    v3 = v3_document(adjustment_amount: "-0.04", adjustment_kind: "rounding")
+    assert_equal v3, ReceiptGroundTruth::Document.upgrade(v3, 3)
+    assert_not_same v3, ReceiptGroundTruth::Document.upgrade(v3, 3)
+    assert_not v1.key?("category_slug"), "the input is never changed"
+    assert_equal "not a document", ReceiptGroundTruth::Document.upgrade("not a document", 2)
+    blank = ReceiptGroundTruth::Document.blank
+    assert_equal [ "0.00", nil ], blank.values_at("adjustment_amount", "adjustment_kind")
+    assert_equal ReceiptGroundTruth::Document::KEYS_V2.sort, ReceiptGroundTruth::Document.blank(2).keys.sort
+  end
+
+  test "version 3: the adjustment is a money string with its kind, within the kind's limits, never on a card slip" do
+    valid = ->(**overrides) { manual(schema_version: 3, document: v3_document(items: [ v2_item ], **overrides)) }
+    assert valid.call.valid?
+    assert valid.call(adjustment_amount: "-0.10", adjustment_kind: "rounding").valid?
+    assert valid.call(adjustment_amount: "0.07", adjustment_kind: "rounding").valid?
+    assert valid.call(adjustment_amount: "-25.00", adjustment_kind: "discount").valid?
+    { { adjustment_amount: nil } => "adjustment_amount must be a decimal string with two places",
+      { adjustment_amount: "-0.1" } => "adjustment_amount must be a decimal string with two places",
+      { adjustment_amount: -0.05, adjustment_kind: "rounding" } => "adjustment_amount must be a decimal string with two places",
+      { adjustment_amount: "-0.05", adjustment_kind: "coupon" } => "adjustment_kind must be one of discount, rounding or null",
+      { adjustment_amount: "0.00", adjustment_kind: "rounding" } => "adjustment_kind must be null when there is no adjustment",
+      { adjustment_amount: "-0.05" } => "adjustment_kind must be set when there is an adjustment",
+      { adjustment_amount: "-0.11", adjustment_kind: "rounding" } => "adjustment_amount must be within ±0.10 for a rounding",
+      { adjustment_amount: "5.00", adjustment_kind: "discount" } => "adjustment_amount must be negative for a discount" }.each do |overrides, problem|
+      assert_includes document_errors(valid.call(**overrides)), problem, overrides.inspect
+    end
+    slip = v3_document(kind: "card_slip", category_slug: "eating-out/takeaway-fast-food", items: [],
+      adjustment_amount: "-0.05", adjustment_kind: "rounding")
+    assert_includes document_errors(manual(schema_version: 3, document: slip)), "adjustment_amount must be 0.00 on a card slip"
   end
 
   test "categories are category slugs: never a group, never a name" do

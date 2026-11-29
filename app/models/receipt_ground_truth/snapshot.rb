@@ -8,7 +8,8 @@ class ReceiptGroundTruth
   # what a record holds is what the receipt held at that moment. Money and quantities are written from the
   # stored decimals with exactly two and three places; a value with more places is a bug and raises rather
   # than being rounded. An empty text field is null (not known). `issued_at` is written in Kyiv time with its offset. `is_return` is null: the receipt
-  # does not record returns. Categories are slugs; with `categories: false` every category is null (the record
+  # does not record returns. The adjustment is the receipt's (Receipt#adjustment: "0.00" and null when there is
+  # none). Categories are slugs; with `categories: false` every category is null (the record
   # then says they are not known). A card slip's category is the receipt's own; any other kind has none.
   module Snapshot
     class Unrepresentable < StandardError; end
@@ -28,6 +29,8 @@ class ReceiptGroundTruth
         "card_last4" => text(receipt.card_last4),
         "is_return" => nil,
         "category_slug" => (receipt.category&.slug if categories && slip),
+        "adjustment_amount" => money(receipt.adjustment),
+        "adjustment_kind" => receipt.adjustment_kind,
         "items" => receipt.items.sort_by(&:position).map { |item| item(item, categories) }
       )
     end

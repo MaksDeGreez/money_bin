@@ -7,9 +7,9 @@
 #   Receipts::SaveGroundTruth). One record per receipt and source.
 # - `document`: the receipt in the shape of the OCR contract's `receipt` object (ml/README.md), money and
 #   quantities as decimal strings, so a prediction and its ground truth go through one comparison.
-#   ReceiptGroundTruth::Document lists the keys and checks them; `schema_version` says which shape (1, or 2
-#   with categories). A stored record keeps the version it was written in; `current_document` reads any of
-#   them as version 2.
+#   ReceiptGroundTruth::Document lists the keys and checks them; `schema_version` says which shape (1, 2 with
+#   categories, or 3 with the receipt's adjustment). A stored record keeps the version it was written in;
+#   `current_document` reads any of them as version 3.
 # - `items_known`: whether the source gave item lines at all. False (the list is then empty) means "no item
 #   ground truth"; true with an empty list means "the receipt has no items" (a card slip). Kept apart because
 #   the two are different facts and an empty list cannot tell them apart.
@@ -85,12 +85,12 @@ class ReceiptGroundTruth < ApplicationRecord
   validates :checked_at, presence: true, if: -> { check_outcome.present? || check_note.present? }
   validate :document_has_the_shape
 
-  # The document as schema version 2, whatever version it is stored in (a new object).
+  # The document as the current schema version (3), whatever version it is stored in (a new object).
   def current_document
     Document.upgrade(document, schema_version)
   end
 
-  # A digest of what the record says (the document as version 2, whether items and categories are known). A
+  # A digest of what the record says (the document as the current version, whether items and categories are known). A
   # page that shows the record carries it, so a check is refused when the record changed after the person
   # looked at it (a new import replaced it).
   def content_version

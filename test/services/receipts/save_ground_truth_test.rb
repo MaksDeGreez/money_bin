@@ -55,13 +55,14 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
 
     truth = record
     assert_equal "Corner Shop No. 2", @receipt.reload.merchant_name, "the form is saved as Save does"
-    assert_equal 2, truth.schema_version
+    assert_equal 3, truth.schema_version
     assert truth.items_known
     assert truth.categories_known
     document = truth.document
     assert_equal({ "kind" => "fiscal", "merchant" => "Corner Shop No. 2", "fiscal_number" => nil, "receipt_number" => nil,
                    "issued_at" => "2026-10-08T12:05:00+03:00", "total" => "152.50", "currency" => "UAH", "card_last4" => nil,
-                   "is_return" => nil, "category_slug" => nil }, document.except("items"))
+                   "is_return" => nil, "category_slug" => nil, "adjustment_amount" => "0.00", "adjustment_kind" => nil },
+      document.except("items"))
     assert_equal [
       { "name" => "Sparkling water 1.5 l", "quantity" => "2.000", "unit_price" => "30.00", "amount" => "60.00",
         "discount" => "0.00", "category_slug" => "groceries/groceries" },
@@ -527,7 +528,7 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
   end
 
   test "a form filled from the tax-service record is pre-filled by that record, even after a plain save" do
-    ReceiptGroundTruth.create!(receipt: @receipt, source: :dps_xml, schema_version: 2, items_known: true,
+    ReceiptGroundTruth.create!(receipt: @receipt, source: :dps_xml, schema_version: ReceiptGroundTruth::SCHEMA_VERSION, items_known: true,
       source_sha256: "b" * 64, source_format: "dps_check01.v1",
       document: ReceiptGroundTruth::Document.blank.merge("kind" => "fiscal"))
     assert Receipts::Review.new(Receipt.find(@receipt.id), categorised_form(filled_from: "dps_xml"), intent: "save").call

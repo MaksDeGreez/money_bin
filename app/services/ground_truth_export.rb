@@ -11,9 +11,10 @@ require "json"
 # `check_outcome`, `qr_check`, `items_known`, `categories_known`, `schema_version`, `stored_schema_version`
 # and `document` (money and quantities stay decimal strings, categories are `category_slug`s).
 #
-# One shape: every document is written as the current schema version (2, with categories), whatever version
-# the record is stored in (`stored_schema_version`); a version 1 record has no categories, so its
-# `category_slug`s are null and `categories_known` false.
+# One shape: every document is written as the current schema version (3, with categories and the receipt's
+# adjustment), whatever version the record is stored in (`stored_schema_version`); a version 1 record has no
+# categories, so its `category_slug`s are null and `categories_known` false, and a version 1 or 2 record has no
+# adjustment ("0.00" and null: its receipt's discount or rounding, if any, is an item line there).
 #
 # The pre-fill rule, for the evaluation: a record whose `prefilled_by` is a model's name is not test ground
 # truth for that model (any version or prompt of it), and one whose `categories_prefilled_by` names a
