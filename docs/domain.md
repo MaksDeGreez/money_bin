@@ -1476,7 +1476,9 @@ was on the form. `categories_reviewed_at` records that review, a separate timest
   the suggestion was removed and the new snapshot would have none: the kept categories were chosen with
   that categoriser's suggestions on the form. In the app's own rule, `categories_independent_of?` is true
   for a reviewed record, for every categoriser; `independent_of?` (OCR) is not affected. The export carries
-  the mark, so the evaluation can apply the same rule.
+  the mark, and the evaluation harness applies the same rule to categories (items, merchant and kind
+  keep the pre-fill rule) and counts reviewed and not-reviewed records apart (`ml/README.md`, "Which
+  ground truth counts"; `docs/decisions/0019-evaluation-guards.md`).
 - **Set by a task, never by the form.** `bin/rails "receipts:mark_categories_reviewed[FILE]"`
   (`Receipts::MarkCategoriesReviewed`; FILE defaults to
   `~/Documents/money_bin_data/eval/categories_not_reviewed.txt`; `DRY_RUN=1` does everything and rolls
@@ -1553,8 +1555,10 @@ review save keeps it (it is not a form field). Rows filled from the tax-service 
 
 **In the evaluation.** A record whose `prefilled_by` is a model's name is not test ground truth for that
 model, whatever its version or prompt (the same weights answer much the same); one whose
-`categories_prefilled_by` names a categoriser is not test ground truth for that categoriser's categories.
-Records pre-filled by `source:hand` or `source:dps_xml`, and imported records, count for every model;
+`categories_prefilled_by` names a categoriser is not test ground truth for that categoriser's categories,
+unless a person reviewed them after saving (`categories_reviewed_at`, "Categories reviewed"): the harness
+then scores them for every categoriser, `source:unknown` included, and counts reviewed and not-reviewed
+records apart, since the review was not blind. Records pre-filled by `source:hand` or `source:dps_xml`, and imported records, count for every model;
 `source:unknown-model` (an OCR answer that named no model) counts for none. The names are stored exactly,
 as the ML service reports them: one model served by two backends has two names (a local quantised repository
 id, a hosted provider's id), so the evaluation maps each name to a model identity before it applies the rule

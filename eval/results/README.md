@@ -7,7 +7,10 @@ inputs gives byte-identical files.
   the number of receipts on the exclusion list and on the sideways list, never the lists themselves
   nor a digest of them, the seed, the matching weights and thresholds, the version of the name
   normalisation), every run and every comparison. Every file carries `results_version`, the version
-  of this structure (3: the evaluation guards, `docs/decisions/0019-evaluation-guards.md`).
+  of this structure (3: the evaluation guards, `docs/decisions/0019-evaluation-guards.md`; 4: the
+  categories-reviewed mark, `inputs.ground_truth.categories_reviewed` and `categories_not_reviewed`,
+  and a category run's `receipts_reviewed` and `receipts_not_reviewed`, its records' categories
+  scored for every categoriser).
 - `runs/<run id>.json`: one run's aggregate metrics, per segment (including `sideways` and `upright`
   when a sideways list was read), with 95% bootstrap intervals.
 - `comparisons/<run A>__vs__<run B>.json`: paired differences (A - B) and McNemar's tests.

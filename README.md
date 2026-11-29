@@ -375,9 +375,10 @@ it and the check) and refuses a folder inside a git repository. Rules: [`docs/do
 After going over the categories of the labelled receipts again, the owner marks them as reviewed: a file
 lists the ingest ids whose categories were *not* reviewed (one per line, `#` comments; an empty file means
 all were), and every other manual record with categories gets the mark (`categories_reviewed_at`, in the
-export). The mark says the categories are the person's own, whatever was on the form, so the app's
-pre-fill rule (`categories_independent_of?`) no longer ties the record to the categoriser whose
-suggestions were there; a later "Save as ground truth" that changes a category clears the mark. The task
+export). The mark says the categories are the person's own, whatever was on the form, so the
+evaluation harness scores a reviewed record's categories for every categoriser, the one whose
+suggestions were on the form included, and reports reviewed and not-reviewed records apart (the
+review was not blind); a later "Save as ground truth" that changes a category clears the mark. The task
 marks whatever is unlisted when it runs: a record saved after the review must be listed if it was not
 reviewed, and the report names the marked records saved after the list last changed.
 

@@ -69,7 +69,9 @@ ground truth for that run. The receipt is left out of that run's ground-truth me
 paired comparisons use only the receipts left in both runs. The rule does not look at the record's
 source, so a record from any source cannot slip past it. The export's fixed values are honoured:
 `source:hand` and `source:dps_xml` count for every model, `source:unknown-model` for none, and
-`categories_prefilled_by: source:unknown` for no categoriser.
+`categories_prefilled_by: source:unknown` for no categoriser. A record whose categories a person
+reviewed after saving them (`categories_reviewed_at`) counts for every categoriser:
+`docs/decisions/0019-evaluation-guards.md` says why.
 
 ### Model identity
 

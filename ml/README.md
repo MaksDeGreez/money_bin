@@ -1085,7 +1085,8 @@ entry, which names the memory that supplied examples and the categorisers of a
 verified run; or is `source:unknown`; names compared by the harness's rule,
 `evaluation/models.py`, so another spelling of the same model counts) are
 neither fitted on nor counted (`item_categories_calibrate` applies the same
-rule). The forward split follows the order in which the runner processed the
+rule), unless a person reviewed them after saving (`categories_reviewed_at`,
+"Which ground truth counts"): those count for every categoriser. The forward split follows the order in which the runner processed the
 receipts (the order of their lines), and runs that disagree on it are refused. The combined run's
 `run.json` has `combined_from` with every categoriser behind every input, so
 the harness applies the same rule,
@@ -1248,10 +1249,11 @@ nothing is written either until every file has passed (a refused value leaves th
   (`app/services/ground_truth_export.rb`, `docs/domain.md` "Receipt ground truth"): every line as
   schema version 2 (or 3, when present: version 3 adds the receipt's `adjustment_amount`, a money
   string, and `adjustment_kind`, `discount`, `rounding` or null), with `prefilled_by`, `prefilled_model_version`, `categories_prefilled_by`,
-  `items_known`, `categories_known`, `qr_check`, `check_outcome` and a `document` whose items and
+  `categories_reviewed_at`, `items_known`, `categories_known`, `qr_check`, `check_outcome` and a `document` whose items and
   receipt carry `category_slug`. Unknown keys are ignored. A line without `categories_known` (an
-  older export) has categories when its document carries any slug. A line without an `ingest_id` is
-  counted and skipped.
+  older export) has categories when its document carries any slug; one without
+  `categories_reviewed_at`, or with it null or empty, is not reviewed. A line without an `ingest_id`
+  is counted and skipped.
 - **Receipt lists** (optional): the exclusion list and the sideways list ("Guards" below).
 
 **Adding a run** is writing a run folder (`evaluation.ocr_run`, or the item categoriser) and
@@ -1322,6 +1324,20 @@ the label memory suggested is left out of it.
   `source:hand` and `source:dps_xml` count for every model; `source:unknown-model` (and any other
   `source:` value) leaves the record out of every OCR run, `source:unknown` out of every
   item-category run. The QR fields are never left out.
+- **Reviewed categories** (`categories_reviewed_at`, set by `bin/rails
+  "receipts:mark_categories_reviewed[FILE]"`, `docs/domain.md` "Categories reviewed"): a person went
+  over the categories of their records again after saving them and confirmed them as their own. For
+  such a record the categories count for every item-category run, whatever
+  `categories_prefilled_by` says, `source:unknown` included (`truth.prefill_reason`; the same in
+  the runner's shared reader, so `combine` and `calibrate` follow). Items, merchant and kind of the
+  same record keep the rule. Counted in `index.json`'s `inputs.ground_truth`:
+  `categories_reviewed` and `categories_not_reviewed` (the `manual` records with categories of the
+  receipt set, not on the exclusion list); per item-category run, among the scored receipts,
+  `receipts_reviewed` and `receipts_not_reviewed` (also in the `item_categories` table, "Reviewed
+  receipts", and on the console). **The review was not blind**: the stored category, the one
+  chosen with the suggestions on screen, was visible while it was reviewed, so the reviewer may have
+  leaned towards it. That is a threat to validity a write-up has to name; the two counts say how
+  many scored receipts it concerns.
 - **Same model** (`evaluation/models.py`, the one place; its docstring has the details): a name
   is read as a family, sizes, versions and words, ignoring the publisher or host, case, a backend
   prefix, a routing suffix (`:free`), dates and releases (`-2025-04-14`, `-20260217`, `-2507`),
@@ -1642,8 +1658,8 @@ written only with `--diagnostics DIR`, which must be outside any git repository 
 The console prints aggregates only.
 
 `evaluation.ocr_fields` still scores one run quickly against the QR codes; the harness is what the
-results chapter uses. The structure of the files is versioned (`results_version`, 3 since the
-guards).
+results chapter uses. The structure of the files is versioned (`results_version`: 3 brought the
+guards, 4 the categories-reviewed counts).
 
 ## Code layout
 
