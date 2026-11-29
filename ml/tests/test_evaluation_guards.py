@@ -122,10 +122,19 @@ def test_a_default_list_is_optional_a_named_one_is_not(
     lists = guards.read_lists(None, None)
     assert lists == guards.ReceiptLists()
     assert lists.describe() == "exclusion list: none (no file); sideways list: none (no file)"
-    with pytest.raises(UsageError, match=r"the list file nothing\.txt does not exist"):
+    with pytest.raises(UsageError, match=r"the exclusion list file nothing\.txt does not exist"):
         guards.read_lists(tmp_path / "nothing.txt", None)
+    with pytest.raises(UsageError, match=r"the sideways list file nothing\.txt does not exist"):
+        guards.read_lists(None, tmp_path / "nothing.txt")
     with pytest.raises(UsageError, match="does not exist"):
         guards.read_exclusions(tmp_path / "nothing.txt")
+    # A folder where a list should be is a mistake, given or at the default place.
+    (tmp_path / "folder").mkdir()
+    with pytest.raises(UsageError, match="exclusion list file folder is not a regular file"):
+        guards.read_exclusions(tmp_path / "folder")
+    monkeypatch.setattr(guards, "DEFAULT_SIDEWAYS", tmp_path / "folder")
+    with pytest.raises(UsageError, match="sideways list file folder is not a regular file"):
+        guards.read_lists(None, None)
     # A default that exists is read.
     default = write_list(tmp_path / "excluded_receipts.txt", f"rcpt_000004 {REASON}\n")
     sideways = write_list(tmp_path / "sideways_receipts.txt", "")
@@ -531,15 +540,19 @@ def test_the_writer_refuses_list_content(inputs: dict[str, Path], smuggle: Any) 
 def test_the_harness_refuses_a_category_run_of_another_export(
     category_inputs: dict[str, Path],  # noqa: F811
 ) -> None:
-    with pytest.raises(UsageError, match=r"cats: run\.json does not name the ground-truth export"):
+    with pytest.raises(UsageError, match="cats does not name the ground-truth export"):
         run_harness(category_inputs, stamp=False)
     meta_path = category_inputs["runs"] / "cats" / "run.json"
     meta = json.loads(meta_path.read_text())
     meta["ground_truth_sha256"] = "0" * 64
     meta_path.write_text(json.dumps(meta))
-    with pytest.raises(UsageError, match="cats: made from another ground-truth export"):
+    with pytest.raises(UsageError, match="cats was made from another ground-truth export"):
         run_harness(category_inputs, stamp=False)
     meta["ground_truth_sha256"] = fx.export_sha256(category_inputs["truth"])
+    meta_path.write_text(json.dumps(meta))
+    with pytest.raises(UsageError, match="cats does not name the exclusion list"):
+        run_harness(category_inputs, stamp=False)
+    meta["excluded_sha256"] = guards.excluded_sha256(())
     meta_path.write_text(json.dumps(meta))
     index, _ = run_harness(category_inputs, stamp=False)
     assert index is not None
@@ -676,6 +689,8 @@ def test_the_runner_never_sends_or_learns_an_adjustment_line(
 
 def test_combine_drops_the_excluded_receipts_lines(combo: dict[str, Any], tmp_path: Path) -> None:  # noqa: F811
     excluded = write_list(tmp_path / "excluded.txt", f"rcpt_000000 {REASON}\n")
+    for run_dir in (combo["a"], combo["b"]):
+        fx.made_with_list(run_dir, {"rcpt_000000"})
     out = io.StringIO()
     summary = combine.run(
         combine_args(combo, "--method", "average", "--excluded", str(excluded)), out
@@ -706,6 +721,7 @@ def test_calibrate_never_fits_on_an_excluded_receipt(tmp_path: Path) -> None:
     )
     summary = json.loads((run_dir / "run.json").read_text())
     summary["ground_truth_sha256"] = hashlib.sha256(truth.read_bytes()).hexdigest()
+    summary["excluded_sha256"] = guards.excluded_sha256({"rcpt_000002"})
     (run_dir / "run.json").write_text(json.dumps(summary))
     excluded = write_list(tmp_path / "excluded.txt", f"rcpt_000002 {REASON}\n")
     out = io.StringIO()
@@ -789,6 +805,164 @@ def test_a_typed_total_is_used_only_without_a_qr_total(inputs: dict[str, Path]) 
     lines[-1] = fx.truth_line(
         "rcpt_000005", "manual", document, prefilled_by="mlx-community/Model-A"
     )
+    fx.write_truth(inputs["truth"], lines)
+    run_harness(inputs)
+    assert sums(inputs) == (1, 3, 0)
+
+
+# --- review fixes --------------------------------------------------------------------------------
+
+
+def test_the_cost_leaves_listed_receipts_out(inputs: dict[str, Path], tmp_path: Path) -> None:  # noqa: F811
+    records = fx.standard_predictions()
+    for number, record in enumerate(records):
+        record["diagnostics"] = {"model_calls": 1, "cost_usd": f"0.00{number + 1}"}
+    fx.write_run(inputs["runs"], "run-h", records, backend="openrouter", model="vendor/model-h")
+    excluded = write_list(
+        tmp_path / "excluded.txt",
+        "".join(f"rcpt_00000{n} {REASON}\n" for n in (2, 3, 4)),
+    )
+    run_harness(inputs, "--excluded", str(excluded))
+    cost = result(inputs, "run-h")["cost_usd"]
+    # Only rcpt_000001 is scored, so only its call is counted.
+    assert cost["receipts_with_cost"] == 1
+    assert Decimal(cost["total_usd"]) == Decimal("0.001")
+    assert result(inputs, "run-h")["segments"]["all"]["seconds_per_receipt"]["count"] == 1
+
+
+def test_the_list_digest_ignores_reasons_and_order(tmp_path: Path) -> None:
+    empty = hashlib.sha256(b"").hexdigest()
+    assert guards.excluded_sha256(()) == empty == guards.ReceiptLists().excluded_sha256
+    first = write_list(tmp_path / "a.txt", f"rcpt_000002 {REASON}\nrcpt_000001 other\n")
+    second = write_list(tmp_path / "b.txt", "﻿rcpt_000001 changed\nrcpt_000002 again\n")
+    one, two = guards.read_exclusions(first), guards.read_exclusions(second)
+    assert one.excluded_sha256 == two.excluded_sha256 != empty
+    assert one.excluded_sha256 == hashlib.sha256(b"rcpt_000001\nrcpt_000002\n").hexdigest()
+
+
+def test_the_harness_refuses_a_category_run_made_with_another_list(
+    category_inputs: dict[str, Path],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    excluded = write_list(tmp_path / "excluded.txt", f"rcpt_000002 {REASON}\n")
+    # Made with no list, scored with one.
+    fx.stamp_category_runs(category_inputs["runs"], category_inputs["truth"])
+    with pytest.raises(UsageError, match="cats was made with another exclusion list"):
+        run_harness(category_inputs, "--excluded", str(excluded), stamp=False)
+    fx.made_with_list(category_inputs["runs"] / "cats", {"rcpt_000002"})
+    index, _ = run_harness(category_inputs, "--excluded", str(excluded), stamp=False)
+    assert index is not None
+    # The digest stays in the private run folder: never in the results.
+    assert guards.excluded_sha256({"rcpt_000002"}) not in all_text(category_inputs["out"])
+
+
+def test_a_nested_category_run_of_another_export_is_refused(
+    category_inputs: dict[str, Path],  # noqa: F811
+) -> None:
+    folder = category_inputs["runs"] / "cats"
+    deep = category_inputs["runs"] / "pilot" / "items" / "cats"
+    deep.parent.mkdir(parents=True)
+    folder.rename(deep)
+    fx.stamp_category_runs(category_inputs["runs"], category_inputs["truth"])
+    meta = json.loads((deep / "run.json").read_text())
+    meta["ground_truth_sha256"] = "f" * 64
+    (deep / "run.json").write_text(json.dumps(meta))
+    with pytest.raises(UsageError, match="cats was made from another ground-truth export"):
+        run_harness(category_inputs, stamp=False)
+
+
+def test_a_category_run_without_any_export_is_refused_as_such(
+    category_inputs: dict[str, Path],  # noqa: F811
+) -> None:
+    fx.stamp_category_runs(category_inputs["runs"], category_inputs["truth"])
+    (category_inputs["truth"] / "ground_truth.jsonl").unlink()
+    with pytest.raises(UsageError, match="cats: there is no ground-truth export to check it"):
+        run_harness(category_inputs, stamp=False)
+
+
+def test_verify_combine_and_calibrate_refuse_another_list(
+    files: dict[str, Path],  # noqa: F811
+    combo: dict[str, Any],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    proposer = item_categories_run.run(category_run_args(files), io.StringIO())
+    assert proposer["excluded_sha256"] == guards.excluded_sha256(())
+    excluded = write_list(tmp_path / "excluded.txt", f"rcpt_000003 {REASON}\n")
+    listed = item_categories_run.run(
+        category_run_args(files, "--excluded", str(excluded)), io.StringIO()
+    )
+    assert listed["excluded_sha256"] == guards.excluded_sha256({"rcpt_000003"})
+    args = category_run_args(files, "--excluded", str(excluded))
+    args.backend = "decisions"
+    args.verify = files["out"] / proposer["run_id"]
+    with pytest.raises(UsageError, match=r"--verify: .* was made with another exclusion list"):
+        item_categories_run.run(args, io.StringIO())
+
+    combined = combine_args(combo, "--method", "average", "--excluded", str(excluded))
+    with pytest.raises(UsageError, match="run-a was made with another exclusion list"):
+        combine.run(combined, io.StringIO())
+    summary = combine.run(combine_args(combo, "--method", "average"), io.StringIO())
+    assert summary["excluded_sha256"] == guards.excluded_sha256(())
+
+    run_dir = make_run(tmp_path, [("rcpt_000001", 1, G, 0.9)])
+    truth = tmp_path / "gt.jsonl"
+    truth.write_text(json.dumps(gt_line("rcpt_000001", [item("x", G)])) + "\n")
+    calibrate = item_categories_calibrate.parse_args(
+        [
+            "--run",
+            str(run_dir),
+            "--ground-truth",
+            str(truth),
+            "--out",
+            str(tmp_path / "m"),
+            "--excluded",
+            str(excluded),
+        ]
+    )
+    summary = json.loads((run_dir / "run.json").read_text())
+    summary["ground_truth_sha256"] = hashlib.sha256(truth.read_bytes()).hexdigest()
+    (run_dir / "run.json").write_text(json.dumps(summary))
+    with pytest.raises(UsageError, match="the run does not name the exclusion list"):
+        item_categories_calibrate.run(calibrate, io.StringIO())
+    fx.made_with_list(run_dir, set())
+    with pytest.raises(UsageError, match="the run was made with another exclusion list"):
+        item_categories_calibrate.run(calibrate, io.StringIO())
+
+
+def test_a_tax_service_record_hides_a_persons_adjustment(inputs: dict[str, Path]) -> None:  # noqa: F811
+    # rcpt_000001 has the register's own record (no adjustment: the app's reader does not read a
+    # register's rounding or receipt-level discount) and a person's record with a rounding line.
+    # The register's record comes first, so the sum check uses the total alone: a known limit.
+    lines = r1_with([BREAD, MILK])
+    lines.insert(
+        1,
+        fx.truth_line(
+            "rcpt_000001",
+            "manual",
+            fx.document("fiscal", [BREAD, MILK, {"name": "Округлення", "amount": "2.00"}]),
+        ),
+    )
+    fx.write_truth(inputs["truth"], lines)
+    run_harness(inputs)
+    assert sums(inputs) == (1, 3, 0)
+
+
+def test_unreadable_predicted_numbers_are_misses(inputs: dict[str, Path]) -> None:  # noqa: F811
+    predicted = fx.standard_predictions()
+    milk, bread = predicted[0]["receipt"]["items"]
+    milk["unit_price"], milk["quantity"] = "sixty", None
+    bread["unit_price"], bread["quantity"] = "40,00", "1 шт"
+    fx.write_run(inputs["runs"], "run-a", predicted)
+    run_harness(inputs)
+    items = result(inputs, "run-a")["segments"]["all"]["items"]
+    for key in ("unit_price_match", "quantity_match"):
+        assert (items[key]["numerator"], items[key]["denominator"]) == (0, 2)
+
+
+def test_a_card_slip_with_an_adjustment_is_not_sum_checked(inputs: dict[str, Path]) -> None:  # noqa: F811
+    lines = fx.standard_truth()
+    lines[2]["document"]["adjustment_amount"] = "-5.00"
+    lines[2]["document"]["items"] = [{"name": "Знижка", "amount": "-1.00"}]
     fx.write_truth(inputs["truth"], lines)
     run_harness(inputs)
     assert sums(inputs) == (1, 3, 0)

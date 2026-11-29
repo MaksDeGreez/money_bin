@@ -327,12 +327,31 @@ def export_sha256(truth_folder: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
-def stamp_category_runs(runs: Path, truth_folder: Path) -> None:
-    """Record the current export's digest in every item-category run under `runs` that does not
-    name one: the tests' runs are made from the export they are scored against."""
+def made_with_list(run_dir: Path, excluded: frozenset[str] | set[str]) -> None:
+    """Record in `run_dir`'s run.json that the run was made with the exclusion list `excluded`."""
+    from evaluation.guards import excluded_sha256
+
+    path = run_dir / "run.json"
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["excluded_sha256"] = excluded_sha256(excluded)
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+
+def stamp_category_runs(
+    runs: Path, truth_folder: Path, excluded: frozenset[str] = frozenset()
+) -> None:
+    """Record the current export's digest and the exclusion list's (`excluded`, the ids) in every
+    item-category run under `runs` that names none: the tests' runs are made from the export and
+    with the list they are scored against."""
+    from evaluation.guards import excluded_sha256
+
     digest = export_sha256(truth_folder)
     for meta_path in sorted(runs.rglob("run.json")):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        if meta.get("task") == "item_categories" and "ground_truth_sha256" not in meta:
+        if meta.get("task") != "item_categories":
+            continue
+        if "ground_truth_sha256" not in meta:
             meta["ground_truth_sha256"] = digest
-            meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        if "excluded_sha256" not in meta:
+            meta["excluded_sha256"] = excluded_sha256(excluded)
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")

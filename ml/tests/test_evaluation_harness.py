@@ -23,6 +23,7 @@ import pytest
 
 from evaluation import harness
 from evaluation.common import UsageError
+from evaluation.guards import read_excluded
 from evaluation.inputs import discover_runs, read_ground_truth, read_receipt_set, read_run
 from evaluation.ocr_scoring import score_run
 from evaluation.results import (
@@ -72,10 +73,14 @@ def args_for(paths: dict[str, Path], *extra: str) -> Any:
 def run_harness(
     paths: dict[str, Path], *extra: str, stamp: bool = True
 ) -> tuple[dict[str, Any] | None, str]:
-    """Run the harness; item-category runs that name no export get the current one's digest
-    first (`stamp=False` to test the refusal)."""
+    """Run the harness; item-category runs that name no export or exclusion list get the current
+    ones' digests first (`stamp=False` to test the refusal)."""
     if stamp and paths["runs"].is_dir():
-        fx.stamp_category_runs(paths["runs"], paths["truth"])
+        listed: frozenset[str] = frozenset()
+        if "--excluded" in extra:
+            path = Path(extra[extra.index("--excluded") + 1])
+            listed = frozenset(read_excluded(path)) if path.is_file() else frozenset()
+        fx.stamp_category_runs(paths["runs"], paths["truth"], listed)
     console = io.StringIO()
     index = harness.run(args_for(paths, *extra), console)
     return index, console.getvalue()

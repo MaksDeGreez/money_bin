@@ -13,9 +13,11 @@ from app.categorise.decisions import DecisionsCategoriser, prompt_version
 from evaluation import item_categories_calibrate, item_categories_run, item_sanity
 from evaluation import item_categories_combine as combine
 from evaluation.common import UsageError
+from evaluation.guards import excluded_sha256
 from evaluation.inputs import Run
 from evaluation.item_scores import Scored, accepted_at_precision, reliability, summary
 from evaluation.label_memory import LabelMemory
+from tests import evaluation_fixtures as fx
 from tests.categorise_helpers import CATEGORIES
 from tests.decisions_helpers import DECIDER, FakeDecisions, decision_settings
 from tests.test_item_categories_evaluation import files, gt_line, item, predictions  # noqa: F401
@@ -281,6 +283,9 @@ SLUGS = [row["slug"] for row in CATEGORIES]
 
 
 def write_run(folder: Path, name: str, lines: list[dict[str, Any]], **summary: Any) -> Path:
+    """A run folder; one that names its export was made with no exclusion list unless it says."""
+    if "ground_truth_sha256" in summary:
+        summary.setdefault("excluded_sha256", excluded_sha256(()))
     path = folder / name
     path.mkdir(parents=True)
     (path / "run.json").write_text(
@@ -499,6 +504,8 @@ def test_too_few_labels_for_a_learned_combination(combo: dict[str, Any], tmp_pat
     # Nine of the ten receipts on the exclusion list: three labelled items are left.
     excluded = tmp_path / "excluded.txt"
     excluded.write_text("".join(f"rcpt_{r:06d}  invented reason\n" for r in range(9)))
+    for run_dir in (combo["a"], combo["b"]):  # the inputs were made with the same list
+        fx.made_with_list(run_dir, {f"rcpt_{r:06d}" for r in range(9)})
     args = combine_args(combo, "--method", "learned", "--excluded", str(excluded))
     with pytest.raises(UsageError, match="at least 20"):
         combine.run(args, io.StringIO())

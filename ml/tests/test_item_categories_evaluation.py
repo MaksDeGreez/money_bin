@@ -14,6 +14,7 @@ from app.categorise.base import Candidate, Categorisation
 from app.categorise.calibration import load_calibration
 from evaluation import item_categories_calibrate, item_categories_run, item_sanity
 from evaluation.common import UsageError, read_categories
+from evaluation.guards import excluded_sha256
 from tests.categorise_helpers import CATEGORIES
 
 SANITY_SLUGS = {slug for receipt in item_sanity.read_sanity_set() for _, slug in receipt["items"]}
@@ -367,6 +368,7 @@ def stamp(run_dir: Path, truth: Path) -> None:
     if path.is_file() and truth.is_file():
         summary = json.loads(path.read_text())
         summary.setdefault("ground_truth_sha256", hashlib.sha256(truth.read_bytes()).hexdigest())
+        summary.setdefault("excluded_sha256", excluded_sha256(()))
         path.write_text(json.dumps(summary))
 
 
