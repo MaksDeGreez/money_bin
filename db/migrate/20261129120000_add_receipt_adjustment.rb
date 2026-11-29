@@ -23,8 +23,10 @@ class AddReceiptAdjustment < ActiveRecord::Migration[8.1]
 
   # The code before this change knows neither the columns nor ground-truth documents of schema version 3: going
   # back would drop the adjustments (and the receipts would no longer sum to their totals) and leave version 3
-  # records it calls invalid, so it stops instead.
+  # records it calls invalid, so it stops instead. Both tables are locked against writes first, inside the
+  # migration's transaction, so a save made while it runs cannot slip in between the checks and the column drop.
   def down
+    execute "LOCK TABLE receipts, receipt_ground_truths IN SHARE ROW EXCLUSIVE MODE"
     if select_value("SELECT COUNT(*) FROM receipts WHERE adjustment_amount <> 0").to_i.positive?
       raise ActiveRecord::IrreversibleMigration, "receipts with an adjustment exist"
     end
