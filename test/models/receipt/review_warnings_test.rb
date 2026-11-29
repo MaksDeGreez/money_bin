@@ -83,6 +83,18 @@ class Receipt::ReviewWarningsTest < ActiveSupport::TestCase
     assert_empty rules(lone), "a two-line receipt with one discount: the other line's discounts sum to 0"
   end
 
+  test "small discounts near each other are no summary: the others must sum to more than 0.10 too" do
+    assert_empty rules(receipt_with({ amount: "50.00", discount: "0.11" }, { amount: "40.00", discount: "0.01" }, total: "90.00"))
+    assert_empty rules(receipt_with({ amount: "50.00", discount: "0.15" }, { amount: "40.00", discount: "0.07" }, total: "90.00"))
+    assert_empty rules(receipt_with({ amount: "50.00", discount: "0.20" }, { amount: "40.00", discount: "0.10" }, total: "90.00"))
+  end
+
+  test "a returned deposit whose unit price has the wrong sign gets the line-sum warning" do
+    receipt = receipt_with({ quantity: "1", unit_price: "2.00", amount: "-2.00" }, { quantity: "1", unit_price: "-2.50", amount: "-2.50" })
+
+    assert_equal [ [ 0, :line_sum ] ], rules(receipt)
+  end
+
   test "a two-line receipt with equal discounts warns on both lines" do
     receipt = receipt_with({ amount: "50.00", discount: "3.00" }, { amount: "40.00", discount: "3.00" }, total: "90.00")
 

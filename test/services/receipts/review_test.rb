@@ -135,12 +135,12 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
     assert_equal "next tuesday", result.form_receipt.read_attribute_before_type_cast("issued_at")
   end
 
-  test "a date before 2014-01-01 00:00 Kyiv time or later than now is refused for every intent, with the typed value kept" do
+  test "a date before 2014-01-01 or after today (Kyiv time) is refused for every intent, with the typed value kept" do
     records = @receipt.ground_truths.map(&:attributes)
     travel_to Time.zone.local(2026, 11, 20, 12, 0, 0) do
       {
         "2013-12-31T23:59:59" => "must be on or after 2014-01-01 (Kyiv time)",
-        "2026-11-20T12:00:01" => "cannot be later than now"
+        "2026-11-21T00:00:00" => "cannot be a date in the future"
       }.each do |text, message|
         Receipts::Review::INTENTS.each do |intent|
           params = form(issued_at: text, account_id: accounts(:card_uah).id.to_s, without_categories: "1")
@@ -167,8 +167,9 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
       assert_equal Time.zone.local(2014, 1, 1), @receipt.reload.issued_at
       assert_equal "2013-12-31 22:00:00 UTC", @receipt.issued_at.utc.to_s, "Kyiv midnight, not UTC"
 
-      assert review(form(issued_at: "2026-11-20T12:00:00", account_id: accounts(:card_uah).id.to_s), intent: "accept").call
-      assert_equal Time.current, @receipt.reload.issued_at
+      # Later today is taken: the date is not in the future, and a register's clock may run ahead.
+      assert review(form(issued_at: "2026-11-20T23:59:59", account_id: accounts(:card_uah).id.to_s), intent: "accept").call
+      assert_equal Time.zone.local(2026, 11, 20, 23, 59, 59), @receipt.reload.issued_at
       assert @receipt.reviewed?
     end
   end

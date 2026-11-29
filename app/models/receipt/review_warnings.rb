@@ -14,7 +14,7 @@
 #   printed discount summary differs from the per-line discounts by a few kopecks, so equality would miss it.
 # - :adjustment_line: an item named exactly one of Receipt::ADJUSTMENT_LINE_NAMES.
 #
-# The Difference is the form's (Receipt#total_difference: the total minus the items and the adjustment). A blank or
+# The Difference is the form's, from the values as typed (the total minus the items and the adjustment). A blank or
 # unreadable value gives no warning for the rule that needs it; a blank discount is 0, as the save stores it. Rows
 # marked for removal are left out, and a card slip has no items to check.
 class Receipt::ReviewWarnings
@@ -64,7 +64,7 @@ class Receipt::ReviewWarnings
       return unless discount && discount > DISCOUNT_TOLERANCE
 
       others = other_discounts(index)
-      if others&.positive? && near?(discount, others)
+      if others && others > DISCOUNT_TOLERANCE && near?(discount, others)
         [ :summary_discount, "This discount is about the other lines' discounts together (#{text(others)}): it may be " \
           "the receipt's printed discount summary. #{ADJUSTMENT_LINE_MESSAGE}" ]
       elsif difference && difference.abs > DISCOUNT_TOLERANCE && near?(discount, difference)
