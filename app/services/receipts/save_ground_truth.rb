@@ -21,6 +21,8 @@ module Receipts
   # - Replacing keeps the "categories reviewed" mark (`categories_reviewed_at`) unless a category changed on a
   #   real item (ReceiptGroundTruth::CategoriesReview); the question says when it will be cleared
   #   (`result.review_cleared?`), and the token covers the stored mark, so a mark set in between asks again.
+  #   With the mark kept, a stored `categories_prefilled_by` is kept too when the new snapshot has none (the
+  #   item that carried the suggestion was removed): the kept categories were chosen with it on the form.
   # - It never writes the receipt, its items, a transaction or anything OCR owns.
   class SaveGroundTruth
     META_FIELDS = {
@@ -54,12 +56,17 @@ module Receipts
       end
 
       diff = ReceiptGroundTruth::Diff.new(record.current_document, attributes[:document])
+      attributes[:categories_reviewed_at] = kept_review(record, attributes)
+      # The kept categories were chosen with that categoriser's suggestions on the form, even when the item
+      # that carried them is gone now.
+      if attributes[:categories_reviewed_at] && attributes[:categories_prefilled_by].nil?
+        attributes[:categories_prefilled_by] = record.categories_prefilled_by
+      end
+      review_cleared = record.categories_reviewed? && attributes[:categories_reviewed_at].nil?
       meta_changes = META_FIELDS.keys.reject { |key| record.public_send(key) == attributes[key.to_sym] }
       changed = diff.any? || meta_changes.any? || record.schema_version != attributes[:schema_version]
       return Result.new(status: :unchanged, record:, diff:, meta_changes:, token: nil, review_cleared: false) unless changed
 
-      attributes[:categories_reviewed_at] = kept_review(record, attributes)
-      review_cleared = record.categories_reviewed? && attributes[:categories_reviewed_at].nil?
       token = self.class.token(record, attributes)
       unless ActiveSupport::SecurityUtils.secure_compare(@confirm, token)
         return Result.new(status: :confirm, record:, diff:, meta_changes:, token:, review_cleared:)

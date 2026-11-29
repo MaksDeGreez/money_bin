@@ -332,6 +332,18 @@ class ReceiptGroundTruthTest < ActiveSupport::TestCase
     assert_not kept.([ bread, v2_item(name: "округлення") ]), "only the exact adjustment names are left aside"
     assert_not kept.([ bread.merge("category_slug" => nil) ], categories_known: false), "categories no longer known"
 
+    # An accepted limit: lines with the same name are told apart by nothing but their categories, so swapping
+    # the categories of two such lines keeps the mark (pairing them by amount would let an amount correction
+    # clear it).
+    tea = v2_item(name: "Invented tea", amount: "10.00")
+    twin = v2_item(name: "Invented tea", amount: "20.00", category_slug: "eating-out/cafes-bars-restaurants")
+    twins = v2_document(items: [ tea, twin ])
+    swapped = v2_document(items: [ tea.merge("category_slug" => twin["category_slug"]), twin.merge("category_slug" => tea["category_slug"]) ])
+    assert review.kept?(twins, swapped, categories_known: true), "same-named lines with their categories swapped"
+    assert_not review.kept?(twins, v2_document(items: [ tea, tea ]), categories_known: true), "but a category taken away is not"
+    assert_not review.kept?(stored, v2_document(items: [ bread.merge("category_slug" => "eating-out/cafes-bars-restaurants") ]),
+      categories_known: true), "a category moved to another group has a new slug"
+
     slip = v2_document(kind: "card_slip", category_slug: "groceries/groceries", items: [])
     assert review.kept?(slip, slip.merge("total" => "2.00"), categories_known: true)
     assert_not review.kept?(slip, slip.merge("category_slug" => "eating-out/cafes-bars-restaurants"), categories_known: true)

@@ -414,6 +414,51 @@ class Receipts::SaveGroundTruthTest < ActiveSupport::TestCase
     assert_nil record.categories_reviewed_at
   end
 
+  test "an adjustment line added keeps the mark" do
+    label_reviewed
+    params = categorised_form
+    rows(params)["3"] = { name: "Округлення", amount: "-0.01", discount: "0", category_id: categories(:groceries).id.to_s }
+    assert_not replace(params).review_cleared?
+    assert_equal REVIEWED_AT, record.reload.categories_reviewed_at
+    assert_equal 4, record.items.size
+  end
+
+  test "a kind change clears the mark: the slip's own category is new" do
+    label_reviewed
+    params = categorised_form(kind: "card_slip", category_id: categories(:cafes).id.to_s)
+    params[:items_attributes] = rows(params).transform_values { |row| row.merge(_destroy: "1") }
+    assert replace(params).review_cleared?
+    assert_equal "card_slip", record.reload.document["kind"]
+    assert_nil record.categories_reviewed_at
+  end
+
+  test "with the mark kept, the categoriser stays recorded when the item that carried its suggestion is removed" do
+    ReceiptItem.where(receipt_id: @receipt.id).update_all(suggested_category_id: nil, confidence: nil, suggested_by: nil)
+    @deposit.update_columns(suggested_category_id: categories(:groceries).id, confidence: 0.9, suggested_by: "model")
+    @receipt.update_columns(categoriser_model_name: "invented-categoriser")
+    label_reviewed
+    assert_equal "invented-categoriser", record.categories_prefilled_by
+    params = categorised_form
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+
+    saved, review = label(params)
+    assert_not saved
+    assert_not_includes review.ground_truth.meta_changes, "categories_prefilled_by", "the question does not offer to drop it"
+    assert label(params.merge(replace_ground_truth: review.ground_truth.token)).first
+    assert_equal [ REVIEWED_AT, "invented-categoriser" ], [ record.reload.categories_reviewed_at, record.categories_prefilled_by ]
+  end
+
+  test "without the mark, removing the item that carried the suggestion drops the categoriser as before" do
+    ReceiptItem.where(receipt_id: @receipt.id).update_all(suggested_category_id: nil, confidence: nil, suggested_by: nil)
+    @deposit.update_columns(suggested_category_id: categories(:groceries).id, confidence: 0.9, suggested_by: "model")
+    @receipt.update_columns(categoriser_model_name: "invented-categoriser")
+    assert label.first
+    params = categorised_form
+    rows(params)["2"] = rows(params)["2"].merge(_destroy: "1")
+    assert_includes replace(params).meta_changes, "categories_prefilled_by"
+    assert_nil record.reload.categories_prefilled_by
+  end
+
   test "a summary without a cleared mark says nothing of it" do
     label_reviewed
     saved, review = label(categorised_form(merchant_name: "Other"))
