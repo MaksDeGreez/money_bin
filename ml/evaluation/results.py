@@ -33,7 +33,11 @@ from typing import Any
 
 # The declared structure of the files: it moves whenever a key is added, removed or changes meaning,
 # since the writer accepts exactly the declared keys. 2: `inputs.matching.normalisation_version`.
-RESULTS_VERSION = 2
+# 3: the evaluation guards: `inputs.excluded_receipts`, `inputs.sideways_receipts`,
+# `inputs.ground_truth.excluded_listed`, the segments `sideways` and `upright`, the item metrics
+# `unit_price_match` and `quantity_match`, receipt-level adjustment lines no longer items, and the
+# sum check against the total or the total less the adjustment.
+RESULTS_VERSION = 3
 FLOAT_PLACES = 6
 
 SLUG = r"[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -182,7 +186,17 @@ def listing(items: Check, nullable: bool = False) -> Check:
 
 # --- the schemas ---------------------------------------------------------------------------
 
-SEGMENTS = ("all", "fiscal", "card_slip", "kind_unknown", "one_photo", "multi_photo", "crop_failed")
+SEGMENTS = (
+    "all",
+    "fiscal",
+    "card_slip",
+    "kind_unknown",
+    "one_photo",
+    "multi_photo",
+    "sideways",
+    "upright",
+    "crop_failed",
+)
 FIELDS = ("date", "time", "total", "fiscal_number", "receipt_number")
 KINDS = ("fiscal", "card_slip")
 PREDICTED_KINDS = ("fiscal", "card_slip", "none")
@@ -223,6 +237,8 @@ ITEMS = obj(
         **{variant: obj({stat: METRIC for stat in ITEM_STATS}) for variant in VARIANTS},
         "cer_normalised": METRIC,
         "cer_plain": METRIC,
+        "unit_price_match": METRIC,
+        "quantity_match": METRIC,
     }
 )
 SEGMENT = obj(
@@ -294,6 +310,7 @@ GROUND_TRUTH = obj(
         "excluded_checked_differs": integer(),
         "unchecked": integer(),
         "not_in_receipt_set": integer(),
+        "excluded_listed": integer(),
     }
 )
 MATCHING = obj(
@@ -312,6 +329,10 @@ INPUTS = obj(
         "receipt_set_sha256": pattern(HEX),
         "ground_truth_sha256": pattern(HEX),
         "ground_truth": GROUND_TRUTH,
+        # Counts only: a digest of a short list of ids could be searched for, and a reason is
+        # free text.
+        "excluded_receipts": integer(),
+        "sideways_receipts": integer(nullable=True),
         "seed": integer(),
         "resamples": integer(),
         "matching": MATCHING,

@@ -4,6 +4,7 @@ Everything is invented. The item names and merchants are sentinels (`Sentinel...
 search the results folder for them.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -318,3 +319,20 @@ def category_line(
         "seconds": seconds,
         "cost_usd": cost_usd,
     }
+
+
+def export_sha256(truth_folder: Path) -> str | None:
+    """The digest of the ground-truth export in `truth_folder`, as the harness computes it."""
+    path = truth_folder / "ground_truth.jsonl"
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def stamp_category_runs(runs: Path, truth_folder: Path) -> None:
+    """Record the current export's digest in every item-category run under `runs` that does not
+    name one: the tests' runs are made from the export they are scored against."""
+    digest = export_sha256(truth_folder)
+    for meta_path in sorted(runs.rglob("run.json")):
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if meta.get("task") == "item_categories" and "ground_truth_sha256" not in meta:
+            meta["ground_truth_sha256"] = digest
+            meta_path.write_text(json.dumps(meta), encoding="utf-8")

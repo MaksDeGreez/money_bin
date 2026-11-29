@@ -21,6 +21,7 @@ from evaluation.common import (
     read_jsonl,
     timing_summary,
 )
+from evaluation.guards import read_id_list
 from tests.conftest import encoded_image
 
 STUB_QR = {
@@ -156,7 +157,7 @@ def test_unknown_ids_are_a_usage_error(ingest: Path, tmp_path: Path) -> None:
 
 def test_a_missing_ids_file_is_a_usage_error(ingest: Path, tmp_path: Path) -> None:
     with pytest.raises(UsageError, match="--ids file not found"):
-        ocr_run.read_ids(tmp_path / "missing.txt")
+        read_id_list(tmp_path / "missing.txt")
 
 
 def test_no_matching_receipt_is_a_usage_error(tmp_path: Path) -> None:

@@ -67,6 +67,18 @@ def no_hosted_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def no_private_receipt_lists(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: Any) -> None:
+    """The evaluation's default receipt lists live in the owner's data folder; no test may read
+    them. The defaults point at a folder that does not exist (no list), and a test that wants a
+    list writes one and names it."""
+    from evaluation import guards
+
+    missing = tmp_path_factory.mktemp("no-lists") / "missing"
+    monkeypatch.setattr(guards, "DEFAULT_EXCLUDED", missing / "excluded_receipts.txt")
+    monkeypatch.setattr(guards, "DEFAULT_SIDEWAYS", missing / "sideways_receipts.txt")
+
+
+@pytest.fixture(autouse=True)
 def no_openrouter_halt() -> Iterator[None]:
     """A halt after a wrong provider lasts until the service restarts; each test is a restart."""
     from app.backends.openrouter import reset_halt

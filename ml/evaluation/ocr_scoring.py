@@ -12,7 +12,9 @@ Per receipt (a prediction line whose status is not `skipped`; a receipt the back
   against the ground truth's kind, else `fiscal` for a receipt with a tax QR code and no
   ground-truth kind; a receipt whose kind record is pre-filled by the run's model is left out,
   not given the QR stand-in. Accuracy and the confusion counts.
-- **items**: `matching.match_items` against the ground-truth items. With `tp` matched pairs, `pred`
+- **items**: `matching.match_items` against the ground-truth items, the receipt-level adjustment
+  lines left aside (`guards.split_items`; a *predicted* line named like one stays a predicted
+  item). With `tp` matched pairs, `pred`
   predicted and `ref` reference items: precision `tp / pred`, recall `tp / ref`, F1
   `2 tp / (pred + ref)`. Micro values sum `tp`, `pred` and `ref` over receipts; macro F1 is the mean
   of per-receipt F1 over receipts with item ground truth (a receipt with no item on either side has
@@ -24,15 +26,24 @@ Per receipt (a prediction line whose status is not `skipped`; a receipt the back
   plain figure is the strict one on purpose: the gap between the two shows how much of the error
   is case, punctuation, units and script swaps. Both are over the pairs the normalised `main`
   matching chose, so both depend on `text.NORMALISATION_VERSION`.
+- **unit price and quantity** (`unit_price_match`, `quantity_match`), not part of F1: over the
+  `main`-matched pairs whose reference item has the value (a readable decimal), the share whose
+  predicted value is the same decimal (`1` equals `1.000`).
 - **items sum to the total**: the predicted item amounts add up exactly (as decimals) to the QR
-  total, else to the ground truth's total; over receipts with such a total, card slips (by
-  `GroundTruth.reference_kind`) left out: they have no items.
+  total, else to the ground truth's total, **or** to that total minus the receipt's adjustment
+  (`sum_adjustment`: from the record `GroundTruth.items` chooses for the run, so the exclusions,
+  the precedence and the pre-fill rule apply; with no such record, the total alone). Over receipts
+  with such a total, card slips (by `GroundTruth.reference_kind`) left out: they have no items.
+  `receipts_with_adjustment` counts the scored receipts where a non-zero adjustment was used.
 - **parse failures** over attempted receipts; errors and repairs as counts; seconds per receipt
   over answered and unparsable receipts (mean, median, 90th percentile).
 
 Segments: `all`; `fiscal`, `card_slip`, `kind_unknown` (by `GroundTruth.reference_kind`, the same
-for every run); `one_photo`, `multi_photo`; and, for a run with crops, `crop_failed` (a receipt
-for which the run sent at least one full photo because there was no crop).
+for every run); `one_photo`, `multi_photo`; `sideways` and `upright` (on the sideways list or not;
+both null when no list was read); and, for a run with crops, `crop_failed` (a receipt for which
+the run sent at least one full photo because there was no crop).
+
+A prediction line of a receipt on the exclusion list is not scored (`excluded_listed`).
 """
 
 from collections import Counter
@@ -42,6 +53,7 @@ from typing import Any
 
 from evaluation.bootstrap import Ratio, draws_for, estimate, rng_for
 from evaluation.common import cost_summary, timing_summary
+from evaluation.guards import real_items, split_items
 from evaluation.inputs import ReceiptInfo, Run, seconds_value
 from evaluation.matching import VARIANTS, decimal_or_none, match_items
 from evaluation.ocr_fields import FIELDS, items_sum_to, predicted_of, truth_of
@@ -57,8 +69,12 @@ SEGMENTS = (
     "kind_unknown",
     "one_photo",
     "multi_photo",
+    "sideways",
+    "upright",
     "crop_failed",
 )
+# Segments that exist only when the sideways list was read.
+SIDEWAYS_SEGMENTS = ("sideways", "upright")
 ITEM_STATS = ("precision", "recall", "f1_micro", "f1_macro")
 
 
@@ -72,6 +88,8 @@ class ReceiptOutcome:
     parts: int
     crop_failed: bool
     record: dict[str, Any] = field(repr=False)
+    sideways: bool | None = None
+    adjustment_used: bool = False
     ratios: dict[str, tuple[float, float]] = field(default_factory=dict)
     kind_pair: tuple[str, str] | None = None
     excluded_prefilled: dict[str, str | None] = field(default_factory=dict)
@@ -107,10 +125,28 @@ def _item_ratios(
         length_plain += len(ref_plain)
     ratios[f"{prefix}.cer_normalised"] = (edits_norm, length_norm)
     ratios[f"{prefix}.cer_plain"] = (edits_plain, length_plain)
+    for key in ("unit_price", "quantity"):
+        hits = present = 0
+        for pair in matching.matched("main"):
+            reference_value = decimal_or_none(reference[pair.reference].get(key))
+            if reference_value is None:
+                continue
+            present += 1
+            hits += decimal_or_none(predicted[pair.predicted].get(key)) == reference_value
+        ratios[f"{prefix}.{key}_match"] = (hits, present)
     ratios[f"{prefix}.receipts"] = (1, 1)
     ratios[f"{prefix}.reference_items"] = (n_ref, 1)
     ratios[f"{prefix}.predicted_items"] = (n_pred, 1)
     return ratios
+
+
+def sum_adjustment(truth: GroundTruth, receipt_id: str, run: Run) -> Decimal:
+    """The receipt-level adjustment the sum check may take off the total: ground truth like the
+    items, from the record `GroundTruth.items` chooses for this run (exclusions, precedence and
+    the pre-fill rule included); 0 when no record counts for the run. The one place this is
+    decided: to use the same adjustment for every run, take it from `truth.eligible` here."""
+    chosen = truth.items(receipt_id, run)
+    return split_items(chosen.record.document)[1] if chosen.record is not None else Decimal(0)
 
 
 def _items_of(receipt: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -135,6 +171,7 @@ def score_receipt(
         parts=info.parts,
         crop_failed=run.crops and "full" in images,
         record=record,
+        sideways=info.sideways,
     )
     ratios = outcome.ratios
     ratios["parse_failed"] = (float(record["status"] == "parse_failed"), 1)
@@ -186,7 +223,7 @@ def score_receipt(
                 _item_ratios(
                     prefix,
                     predicted_items,
-                    chosen.record.items,
+                    real_items(chosen.record.document),
                     answered=receipt is not None,
                 )
             )
@@ -199,7 +236,13 @@ def score_receipt(
         if total_truth.record is not None:
             total = decimal_or_none(total_truth.record.document["total"])
     if total is not None:
-        ratios["items_sum_to_total"] = (float(items_sum_to(receipt, Decimal(total))), 1)
+        total = Decimal(total)
+        adjustment = sum_adjustment(truth, info.receipt_id, run)
+        outcome.adjustment_used = adjustment != 0
+        hit = items_sum_to(receipt, total) or (
+            adjustment != 0 and items_sum_to(receipt, total - adjustment)
+        )
+        ratios["items_sum_to_total"] = (float(hit), 1)
     else:
         ratios["items_sum_to_total"] = (0, 0)
     return outcome
@@ -216,6 +259,10 @@ def segment_of(outcome: ReceiptOutcome, segment: str, run: Run) -> bool:
         return outcome.parts == 1
     if segment == "multi_photo":
         return outcome.parts > 1
+    if segment == "sideways":
+        return outcome.sideways is True
+    if segment == "upright":
+        return outcome.sideways is False
     if segment == "crop_failed":
         return run.crops and outcome.crop_failed
     raise ValueError(segment)
@@ -247,6 +294,8 @@ def _items_block(outcomes: list[ReceiptOutcome], prefix: str, draws: Any) -> dic
         }
     block["cer_normalised"] = _metric(outcomes, f"{prefix}.cer_normalised", draws)
     block["cer_plain"] = _metric(outcomes, f"{prefix}.cer_plain", draws)
+    block["unit_price_match"] = _metric(outcomes, f"{prefix}.unit_price_match", draws)
+    block["quantity_match"] = _metric(outcomes, f"{prefix}.quantity_match", draws)
     return block
 
 
@@ -307,14 +356,21 @@ def score_run(
         if info is None:
             counts["not_in_receipt_set"] += 1
             continue
+        if info.excluded:
+            counts["excluded_listed"] += 1
+            continue
         outcomes.append(score_receipt(record, info, run, truth))
+    counts["receipts_with_adjustment"] = sum(o.adjustment_used for o in outcomes)
+    sideways_listed = any(info.sideways is not None for info in receipts.values())
     for key in ("items", "merchant", "kind"):
         reasons = [o.excluded_prefilled.get(key) for o in outcomes]
         counts[f"excluded_prefilled_{key}"] = sum(reason is not None for reason in reasons)
         counts[f"excluded_prefilled_{key}_unknown"] = sum(reason == "unknown" for reason in reasons)
     segments = {}
     for segment in SEGMENTS:
-        if segment == "crop_failed" and not run.crops:
+        if (segment == "crop_failed" and not run.crops) or (
+            segment in SIDEWAYS_SEGMENTS and not sideways_listed
+        ):
             segments[segment] = None
             continue
         members = [o for o in outcomes if segment_of(o, segment, run)]
@@ -325,6 +381,8 @@ def score_run(
         "lines",
         "skipped",
         "not_in_receipt_set",
+        "excluded_listed",
+        "receipts_with_adjustment",
         "excluded_prefilled_items",
         "excluded_prefilled_items_unknown",
         "excluded_prefilled_merchant",
@@ -352,6 +410,8 @@ def diagnostics(scores: OcrRunScores) -> list[dict[str, Any]]:
                 "kind_segment": outcome.kind_segment,
                 "parts": outcome.parts,
                 "crop_failed": outcome.crop_failed,
+                "sideways": outcome.sideways,
+                "adjustment_used": outcome.adjustment_used,
                 "excluded_prefilled": outcome.excluded_prefilled,
                 "ratios": {key: list(value) for key, value in sorted(outcome.ratios.items())},
             }

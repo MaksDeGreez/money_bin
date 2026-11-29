@@ -1,5 +1,6 @@
 """The offline item-categoriser commands: the runner, the calibration fit, the sanity set."""
 
+import hashlib
 import io
 import json
 import stat
@@ -360,7 +361,17 @@ def labelled_truth(tmp_path: Path, count: int, prefilled_by: str | None = None) 
     return path
 
 
+def stamp(run_dir: Path, truth: Path) -> None:
+    """Record `truth`'s digest in the run (a run is made from the export it is fitted against)."""
+    path = run_dir / "run.json"
+    if path.is_file() and truth.is_file():
+        summary = json.loads(path.read_text())
+        summary.setdefault("ground_truth_sha256", hashlib.sha256(truth.read_bytes()).hexdigest())
+        path.write_text(json.dumps(summary))
+
+
 def calibrate_args(run_dir: Path, truth: Path, out: Path, *extra: str) -> Any:
+    stamp(run_dir, truth)
     return item_categories_calibrate.parse_args(
         ["--run", str(run_dir), "--ground-truth", str(truth), "--out", str(out), *extra]
     )

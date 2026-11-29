@@ -57,6 +57,7 @@ from evaluation.common import (
     timing_summary,
     write_private_json,
 )
+from evaluation.guards import read_id_list
 
 ML_ROOT = Path(__file__).resolve().parent.parent
 
@@ -128,18 +129,6 @@ def backend_settings(backend: Backend, settings: Settings) -> dict[str, Any]:
         "max_tokens": settings.mlx_ocr_max_tokens,
         "constrained_decoding": settings.mlx_ocr_constrained_decoding,
     }
-
-
-def read_ids(path: Path) -> list[str]:
-    """Receipt ids, one per line; blank lines and `#` comments are ignored."""
-    if not path.is_file():
-        raise UsageError(f"--ids file not found: {path}")
-    ids = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.split("#", 1)[0].strip()
-        if text:
-            ids.append(text)
-    return ids
 
 
 def select_receipts(
@@ -269,7 +258,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     if inside_git_repository(runs):
         raise UsageError("--out is inside a git repository; run folders hold receipt content")
     lines = read_receipt_set(ingest)
-    ids = read_ids(args.ids) if args.ids else None
+    ids = read_id_list(args.ids) if args.ids else None
     selected = select_receipts(lines, only_tax_qr=args.only_tax_qr, ids=ids, limit=args.limit)
     if not selected:
         raise UsageError("no receipt matches the filters")

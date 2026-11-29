@@ -40,6 +40,8 @@ OCR_DIFFERENCES = (
     "items.strict.f1_micro",
     "items.lenient.f1_micro",
     "items.cer_normalised",
+    "items.unit_price_match",
+    "items.quantity_match",
     "items_sum_to_total",
     "parse_failed",
 )

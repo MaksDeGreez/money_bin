@@ -22,10 +22,15 @@ must be outside any git repository; it holds numbers only, but it is fitted on
 personal labels. The console prints counts and the share of items that
 would pass a 95% threshold on these same items, which is optimistic: fit on
 one part of the labelled receipts and evaluate on another (`--ids`).
+
+The run must have been made from the ground-truth export given (`ground_truth_sha256` in its
+`run.json`): its positions point into that export's item lists. Receipts on the exclusion list
+(`--excluded`, default `~/Documents/money_bin_data/eval/excluded_receipts.txt` when it exists;
+`evaluation.guards`) are dropped first, their prediction lines included, so they are never fitted
+on (this command reads no receipt set, so the list's ids are not checked against one).
 """
 
 import argparse
-import hashlib
 import json
 import sys
 from collections.abc import Sequence
@@ -34,6 +39,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from app.categorise.calibration import FORMAT, FORMAT_VERSION
+from evaluation import guards
 from evaluation.common import (
     UsageError,
     ensure_private_folder,
@@ -41,8 +47,13 @@ from evaluation.common import (
     read_jsonl,
     write_private_json,
 )
-from evaluation.item_categories_run import TASK, prefilled_by_run, read_ground_truth
-from evaluation.ocr_run import read_ids
+from evaluation.item_categories_run import (
+    TASK,
+    check_export,
+    export_digest,
+    prefilled_by_run,
+    read_ground_truth_counted,
+)
 
 DEFAULT_OUT = Path("~/Documents/money_bin_data/models")
 MIN_ITEMS = 30
@@ -59,6 +70,12 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="the folder for the file")
     parser.add_argument("--ids", type=Path, help="fit on these receipt ids only")
     parser.add_argument("--min-items", type=int, default=MIN_ITEMS, help="refuse fewer pairs")
+    parser.add_argument(
+        "--excluded",
+        type=Path,
+        help="receipts to leave out, 'rcpt_NNNNNN reason' per line "
+        f"(default: {guards.DEFAULT_EXCLUDED} when it exists)",
+    )
     return parser.parse_args(argv)
 
 
@@ -126,8 +143,14 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
     folder = args.out.expanduser().resolve()
     if inside_git_repository(folder):
         raise UsageError("--out is inside a git repository")
-    summary, predictions = read_run(args.run.expanduser())
-    receipts = read_ground_truth(args.ground_truth.expanduser())
+    summary, every_line = read_run(args.run.expanduser())
+    ground_truth = args.ground_truth.expanduser()
+    export_sha256 = export_digest(ground_truth)
+    check_export(summary, export_sha256, "the run")
+    lists = guards.read_exclusions(args.excluded)
+    print(lists.describe_excluded(), file=out)
+    predictions = [line for line in every_line if line.get("receipt_id") not in lists.excluded]
+    receipts, _ = read_ground_truth_counted(ground_truth, lists.excluded)
     labels = {
         (receipt.ingest_id, item.position): item.label
         for receipt in receipts
@@ -135,7 +158,7 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         for item in receipt.items
         if item.label
     }
-    ids = set(read_ids(args.ids)) if args.ids else None
+    ids = set(guards.read_id_list(args.ids)) if args.ids else None
     points = pairs(predictions, labels, ids)
     if len(points) < args.min_items:
         raise UsageError(f"only {len(points)} labelled item(s) to fit on; need {args.min_items}")
@@ -167,16 +190,18 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         "accuracy": round(accuracy, 4),
         "fitted_at": datetime.now(UTC).isoformat(),
         "run_id": summary.get("run_id"),
-        "ground_truth_sha256": hashlib.sha256(
-            args.ground_truth.expanduser().read_bytes()
-        ).hexdigest(),
+        "ground_truth_sha256": export_sha256,
     }
     ensure_private_folder(folder)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = folder / f"item-categoriser-calibration-{stamp}-{summary.get('run_id', 'run')}.json"
     write_private_json(path, document)
     share = coverage_at(points, mapped, TARGET_PRECISION)
-    print(f"fitted on {len(points)} item(s); accuracy {accuracy:.3f}", file=out)
+    print(
+        f"fitted on {len(points)} item(s); accuracy {accuracy:.3f}; "
+        f"{len(every_line) - len(predictions)} prediction line(s) of listed receipts left out",
+        file=out,
+    )
     print(
         f"share of these items at a calibrated score of {TARGET_PRECISION} or more: {share:.3f} "
         "(on the items it was fitted on: optimistic)",

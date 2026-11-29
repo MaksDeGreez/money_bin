@@ -26,6 +26,9 @@ that cannot be identified leaves the record out of every run. Categories: `categ
 against an item-category run, `source:unknown` left out of every one. Which names are the same
 model is decided in one place, `evaluation.models`. The rule does not look at the record's source,
 so no source can slip past it. The QR fields are independent of every model and are never left out.
+
+**Listed receipts.** The records of a receipt on the exclusion list (`evaluation.guards`) are
+dropped here and counted (`excluded_listed`): they give no item, kind, label or category slug.
 """
 
 from collections import Counter
@@ -33,6 +36,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from evaluation.guards import split_items
 from evaluation.inputs import SOURCES, GroundTruthRecord, ReceiptInfo, Run
 from evaluation.models import prefill_exclusion
 
@@ -83,6 +87,9 @@ class GroundTruth:
             if record.ingest_id not in receipts:
                 self.counts["not_in_receipt_set"] += 1
                 continue
+            if receipts[record.ingest_id].excluded:
+                self.counts["excluded_listed"] += 1
+                continue
             self.counts[f"source_{record.source}"] += 1
             reason = exclusion_reason(record)
             if reason:
@@ -94,14 +101,15 @@ class GroundTruth:
             listed.sort(key=lambda record: SOURCES.index(record.source))
 
     def category_slugs(self) -> frozenset[str]:
-        """Every category slug the receipt set's records use: the labels a prediction may have."""
+        """Every category slug the receipt set's records use: the labels a prediction may have
+        (an adjustment line's slug is not one: it is not an item)."""
         slugs: set[str] = set()
         for records in self.by_receipt.values():
             for record in records:
                 slug = record.document.get("category_slug")
                 if isinstance(slug, str):
                     slugs.add(slug)
-                for item in record.items:
+                for _, item in split_items(record.document)[0]:
                     if isinstance(item, dict) and isinstance(item.get("category_slug"), str):
                         slugs.add(item["category_slug"])
         return frozenset(slugs)
@@ -114,6 +122,7 @@ class GroundTruth:
             "excluded_checked_differs",
             "unchecked",
             "not_in_receipt_set",
+            "excluded_listed",
         )
         return {key: int(self.counts.get(key, 0)) for key in keys}
 
