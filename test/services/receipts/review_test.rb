@@ -257,6 +257,16 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
     assert_equal [ BigDecimal("0"), nil ], @receipt.values_at(:adjustment_amount, :adjustment_kind)
   end
 
+  test "an unreadable adjustment left in the hidden field does not stop a save as a card slip" do
+    params = form(kind: "card_slip", category_id: categories(:groceries).id.to_s, remove_items: "1",
+      adjustment_amount: "a lot", adjustment_kind: "rounding")
+    result = review(params)
+
+    assert result.call, -> { result.form_receipt.errors.full_messages.to_sentence }
+    assert @receipt.reload.card_slip?
+    assert_equal [ BigDecimal("0"), nil ], @receipt.values_at(:adjustment_amount, :adjustment_kind)
+  end
+
   test "accept books the saved adjustment, and a stale form with one is refused" do
     stale = form(adjustment_amount: "-0.50", adjustment_kind: "discount")
     params = form(total: "152.00", adjustment_amount: "-0.50", adjustment_kind: "discount", account_id: accounts(:card_uah).id.to_s,
@@ -380,6 +390,18 @@ class Receipts::ReviewTest < ActiveSupport::TestCase
     soap_row = result.form_receipt.items.find { |item| item.id == soap.id }
     assert_equal "200.00", soap_row.read_attribute_before_type_cast("amount")
     assert_not soap_row.new_record?
+  end
+
+  test "a mismatch on a receipt with an adjustment names the adjustment as something to correct" do
+    receipt = receipts(:market_receipt)
+    result = review(form(receipt, transaction_lock_version: "0", adjustment_amount: "-0.05", adjustment_kind: "rounding"),
+      intent: "accept", receipt:)
+
+    assert_not result.call
+    message = result.form_receipt.errors[:base].first
+    assert_match "the items with the adjustment sum to 1250.35 but the transaction amount is -1250.4", message
+    assert_match "correct the items or the adjustment", message
+    assert_equal BigDecimal("0"), receipt.reload.adjustment_amount
   end
 
   test "accept again books the corrected categories into the same transaction" do

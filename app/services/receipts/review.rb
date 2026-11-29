@@ -318,9 +318,17 @@ module Receipts
         attributes
       end
 
-      # Blank is no adjustment (0); a readable zero clears the kind, so "0" with a kind left chosen is no error.
+      # Blank is no adjustment (0); a readable zero clears the kind, so "0" with a kind left chosen is no error. A
+      # receipt saved as a card slip has none: its hidden field is not read at all, so nothing typed there before
+      # the kind changed can stop the save with an error the person cannot see.
       def adjustment(attributes)
         attributes[:adjustment_kind] = attributes[:adjustment_kind].presence if attributes.key?(:adjustment_kind)
+        slip = attributes.key?(:kind) ? attributes[:kind] == "card_slip" : @receipt.card_slip?
+        if slip
+          attributes[:adjustment_amount] = "0"
+          attributes[:adjustment_kind] = nil
+          return
+        end
         return unless attributes.key?(:adjustment_amount)
 
         amount = money(:adjustment_amount, attributes[:adjustment_amount]) || "0"
@@ -460,8 +468,9 @@ module Receipts
         @receipt.errors.empty? && @receipt.items.all? { |item| item.marked_for_destruction? || item.errors.empty? }
       end
 
-      # What ground truth needs beyond a valid receipt, each gap on its own field. The sum of the items is not
-      # checked against the total: a receipt can print a rounding line.
+      # What ground truth needs beyond a valid receipt, each gap on its own field. The sum of the items and the
+      # adjustment is not checked against the total: a line may be unreadable on the print, and the footer shows the
+      # difference.
       def ground_truth_gaps
         receipt = @receipt
         receipt.errors.add(:kind, "must be set to save as ground truth") if receipt.kind.nil? && receipt.errors[:kind].empty?
@@ -519,16 +528,21 @@ module Receipts
         @receipt.errors.add(field, "Not accepted: #{accept_message(error)}")
       end
 
+      # What a person fixes when the booked total is not the transaction's amount.
+      def what_to_correct
+        @receipt.adjustment.zero? ? "the items" : "the items or the adjustment"
+      end
+
       def accept_message(error)
         case error
         when Accept::AccountRequired then "choose the account to book it on."
         when Accept::TotalMismatch
           if @linking
             return "#{error.message}. Accepting replaces the chosen transaction's lines with the items, so the two " \
-              "must agree: correct the items, or book it as a new expense if it is another purchase."
+              "must agree: correct #{what_to_correct}, or book it as a new expense if it is another purchase."
           end
           "#{error.message}. Accepting again replaces the booked transaction's lines, so the two must agree: correct " \
-            "the items (a booked amount cannot be changed in the app yet)."
+            "#{what_to_correct} (a booked amount cannot be changed in the app yet)."
         when Accept::TransactionChanged
           "#{error.message}. Its lines as they are now are shown below: check them and choose again."
         else "#{error.message}."
