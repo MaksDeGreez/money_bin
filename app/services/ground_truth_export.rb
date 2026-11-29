@@ -28,8 +28,6 @@ require "json"
 # owner only, and the file is written with mode 0600 through a temporary file. Only the count is printed.
 class GroundTruthExport
   FILE_NAME = "ground_truth.jsonl"
-  FILE_MODE = 0o600
-  DIR_MODE = 0o700
 
   class Error < StandardError; end
 
@@ -46,29 +44,23 @@ class GroundTruthExport
     raise Error, "Usage: an output folder is needed" if @out_dir.blank?
     raise Error, "The output folder is inside a git repository; choose one outside it." if PrivateFolder.inside_git_repository?(@out_dir)
 
-    FileUtils.mkdir_p(@out_dir, mode: DIR_MODE)
+    PrivateFolder.create(@out_dir)
     count = write(File.join(@out_dir, FILE_NAME))
     @output.puts "Ground-truth export: #{count} records written to #{FILE_NAME}"
     count
   end
 
   private
-    # Through a new temporary file (a random name, created exclusively, never through a link), renamed over
-    # the old file at the end.
+    # Through PrivateFolder.write_file: a new temporary file renamed over the old file at the end.
     def write(path)
-      temporary = "#{path}.#{SecureRandom.hex(6)}.tmp"
-      count = 0
-      File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW, FILE_MODE) do |file|
-        file.chmod(FILE_MODE)
+      PrivateFolder.write_file(path) do |file|
+        count = 0
         records.each do |record|
           file.puts JSON.generate(line(record))
           count += 1
         end
+        count
       end
-      File.rename(temporary, path)
-      count
-    ensure
-      FileUtils.rm_f(temporary) if temporary && File.exist?(temporary)
     end
 
     def records
