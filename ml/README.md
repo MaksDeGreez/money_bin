@@ -1077,6 +1077,10 @@ combined run folder in the same format (`source: combined`):
   The first block gets the plain average (`warm_up_items`); unscored items a fit
   on every usable label. Because of the warm-up block the run never claims
   `calibrated` scores, although the fitted probabilities are fitted to labels.
+  It refuses a trained run (`backend` `trained`, "The trained categoriser"
+  below) and any run whose `combined_from` lists one: that run's scores for a
+  receipt come from fits that saw later receipts. `cascade` and `average`,
+  which fit nothing, take it.
 
 Items whose labels were chosen with one of the combined categorisers on screen
 (`categories_prefilled_by` names a categoriser behind one of the runs: its
@@ -1127,9 +1131,12 @@ tuned (`docs/decisions/0021-trained-item-categoriser.md`):
 
 Each line's `candidates` are the top three categories by probability, `source`
 `model`, `cost_usd` null and `seconds` null: a fold's fit is not one item's
-time, and a null keeps `predictions.jsonl` byte-identical for the same inputs.
-`run.json` has the encoder's load and encoding time, `seconds_per_fold`, and a
-`training` block (the features, the classifier's settings, the folds, the seed,
+time, and a null keeps `predictions.jsonl` byte-identical for the same inputs
+given the same embeddings (the tests prove it with a deterministic encoder; the
+real encoder's embeddings are not promised bit-identical from run to run on
+every machine). So the results tables show `n/a` for this run's seconds per
+item; its timings (`load_seconds`, `encode_seconds`, `seconds_per_fold`) are in
+the private `run.json` only, with a `training` block (the features, the classifier's settings, the folds, the seed,
 items and receipts per fold). The console prints counts and timings only. Two
 limits:
 
@@ -1137,10 +1144,10 @@ limits:
   while the label memory only ever knows earlier ones: the two are not like
   for like, and the trained run's numbers are an estimate of a model trained on
   every label, not of what the app would have suggested at the time;
-- its scores must not be fed to `item_categories_combine --method learned`:
-  that combiner is clean only when every input's score for an earlier receipt
-  knows nothing of later labels (`docs/decisions/0016`), and this run's scores
-  for early receipts were fitted on later ones.
+- `item_categories_combine --method learned` refuses its scores (and any
+  combination of them): that combiner is clean only when every input's score
+  for an earlier receipt knows nothing of later labels (`docs/decisions/0016`),
+  and this run's scores for early receipts were fitted on later ones.
 
 The commands once items are labelled (the exports as above):
 
@@ -1170,7 +1177,7 @@ uv run python -m evaluation.item_categories_combine --ground-truth $GT --out $RU
   --run $RUNS/<run 1> --run $RUNS/<run 3, verify> --method learned
 uv run python -m evaluation.item_categories_combine --ground-truth $GT --out $RUNS \
   --run $RUNS/<run 1> --run $RUNS/<run 2, flat> --method cascade --thresholds 0.95
-# 5. The trained categoriser, cross-validated by receipt (never an input to --method learned).
+# 5. The trained categoriser, cross-validated by receipt (--method learned refuses it).
 uv run python -m evaluation.item_categories_trained --ground-truth $GT --ingest $SET \
   --categories $CATS --out $RUNS
 ```

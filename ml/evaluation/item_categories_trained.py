@@ -33,8 +33,9 @@ one item's time, and a null keeps the file the same for the same inputs: the tim
 only. The console prints counts and timings only.
 
 Limits: random folds let a fit learn from receipts later than the one it predicts, which the label
-memory never does, so the two are not like for like; and these scores must not be fed to
-`item_categories_combine --method learned` (docs/decisions/0016).
+memory never does, so the two are not like for like; and `item_categories_combine --method learned`
+refuses these scores (docs/decisions/0016). The predictions are byte-identical for the same inputs
+given the same embeddings; the real encoder's are not promised bit-identical on every machine.
 """
 
 import argparse
@@ -50,6 +51,7 @@ from typing import Any, Protocol, TextIO
 import numpy as np
 
 from app.categorise.prompt import categories_version
+from categoriser.embeddings import EmbeddingError
 from evaluation import guards
 from evaluation.common import (
     UsageError,
@@ -196,19 +198,16 @@ def cross_validate(
 
 
 def candidates(probabilities: np.ndarray, slugs: Sequence[str]) -> list[dict[str, Any]]:
-    """The top three slugs by probability (ties by slug), zero probabilities left out."""
+    """The top three slugs by probability (ties by slug), scores that round to zero left out."""
     order = sorted(range(len(slugs)), key=lambda i: (-probabilities[i], slugs[i]))
-    return [
-        {"category_slug": slugs[i], "score": round(float(probabilities[i]), 6)}
-        for i in order[:TOP]
-        if probabilities[i] > 0
-    ]
+    top = [(slugs[i], round(float(probabilities[i]), 6)) for i in order[:TOP]]
+    return [{"category_slug": slug, "score": score} for slug, score in top if score > 0]
 
 
 def run(
     args: argparse.Namespace,
     out: TextIO = sys.stdout,
-    encoder_factory: Callable[[], Encoder] = default_encoder,
+    encoder_factory: Callable[[], Encoder] | None = None,
 ) -> dict[str, Any]:
     runs = args.out.expanduser().resolve()
     if inside_git_repository(runs):
@@ -235,7 +234,7 @@ def run(
 
     started_at = datetime.now(UTC)
     load_started = time.perf_counter()
-    encoder = encoder_factory()
+    encoder = (encoder_factory or default_encoder)()
     prepare = getattr(encoder, "prepare", None)
     if prepare is not None:
         prepare()
@@ -361,7 +360,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         run(args)
-    except UsageError as error:
+    except (UsageError, EmbeddingError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     return 0

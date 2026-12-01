@@ -14,10 +14,17 @@ from typing import Any
 import numpy as np
 import pytest
 
-from evaluation import harness, item_categories_trained
+from categoriser.embeddings import EmbeddingError
+from evaluation import harness, item_categories_run, item_categories_trained
 from evaluation.common import UsageError
 from evaluation.guards import excluded_sha256
-from evaluation.item_categories_trained import Row, cross_validate, make_vectoriser
+from evaluation.item_categories_trained import (
+    Row,
+    candidates,
+    cross_validate,
+    make_classifier,
+    make_vectoriser,
+)
 from evaluation.text import normalise_name
 from tests import evaluation_fixtures as fx
 from tests.categorise_helpers import CATEGORIES
@@ -319,3 +326,104 @@ def test_main_prints_usage_errors(
 
     assert item_categories_trained.main(argv) == 2
     assert "ground-truth file not found" in capsys.readouterr().err
+
+
+def test_the_rows_are_the_runners_labelled_items_in_its_order(
+    files: dict[str, Path], tmp_path: Path
+) -> None:
+    _, trained, _ = train(files)
+    runner_args = item_categories_run.parse_args(
+        [
+            "--ground-truth",
+            str(files["truth"] / "ground_truth.jsonl"),
+            "--ingest",
+            str(files["receipts"]),
+            "--categories",
+            str(files["categories"]),
+            "--out",
+            str(tmp_path / "runner"),
+            "--excluded",
+            str(files["excluded"]),
+            "--backend",
+            "stub",
+        ]
+    )
+    runner_summary = item_categories_run.run(runner_args, io.StringIO())
+    runner = predictions(tmp_path / "runner" / runner_summary["run_id"])
+
+    labelled = {
+        (receipt_id, position)
+        for number, receipt_id in enumerate(IDS[:-1], start=1)
+        for position, entry in enumerate(items_of(number), start=1)
+        if entry["category_slug"] is not None and entry["name"] != "Знижка"
+    }
+    runner_keys = [(line["receipt_id"], line["position"]) for line in runner]
+    trained_keys = [(line["receipt_id"], line["position"]) for line in predictions(trained)]
+    assert trained_keys == [key for key in runner_keys if key in labelled]
+    assert set(runner_keys) - set(trained_keys) == {(IDS[6], 6)}  # the unlabelled item
+    assert (
+        runner_summary["ground_truth_sha256"]
+        == json.loads((trained / "run.json").read_text(encoding="utf-8"))["ground_truth_sha256"]
+    )
+
+
+def test_the_classifier_gets_unit_length_embeddings(
+    files: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fitted: list[Any] = []
+
+    def recording() -> Any:
+        classifier = make_classifier()
+        original = classifier.fit
+
+        def fit(x: Any, y: Any) -> Any:
+            fitted.append(x)
+            return original(x, y)
+
+        classifier.fit = fit
+        return classifier
+
+    monkeypatch.setattr(item_categories_trained, "make_classifier", recording)
+
+    train(files)
+
+    assert len(fitted) == 5
+    for x in fitted:
+        embedding = x.toarray()[:, -8:]  # the fake encoder's eight dimensions come last
+        assert np.allclose(np.linalg.norm(embedding, axis=1), 1.0)
+
+
+def test_scores_that_round_to_zero_are_left_out() -> None:
+    slugs = ["a/one", "b/two", "c/three"]
+
+    result = candidates(np.array([0.6, 4e-7, 0.3999996]), slugs)
+
+    assert result == [
+        {"category_slug": "a/one", "score": 0.6},
+        {"category_slug": "c/three", "score": 0.4},
+    ]
+
+
+def test_main_prints_embedding_errors(
+    files: dict[str, Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing() -> Any:
+        raise EmbeddingError("the weights are not in the local Hugging Face cache")
+
+    monkeypatch.setattr(item_categories_trained, "default_encoder", missing)
+    argv = [
+        "--ground-truth",
+        str(files["truth"] / "ground_truth.jsonl"),
+        "--ingest",
+        str(files["receipts"]),
+        "--categories",
+        str(files["categories"]),
+        "--out",
+        str(files["runs"]),
+        "--excluded",
+        str(files["excluded"]),
+    ]
+
+    assert item_categories_trained.main(argv) == 2
+    assert "error: the weights are not in the local Hugging Face cache" in capsys.readouterr().err
+    assert not files["runs"].exists() or not any(files["runs"].iterdir())

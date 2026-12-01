@@ -32,7 +32,10 @@ a run with `--memory`, the label memory; or is `source:unknown`) is neither fitt
 in the agreement figures, unless a person reviewed the labels after saving them
 (`categories_reviewed_at`: those count for every categoriser); `run.json` reports how many, and
 lists every combined categoriser (`categorisers`), so a scorer applies the same rule. The input
-runs must themselves be free of leakage (the runner's memory only knows earlier receipts).
+runs must themselves be free of leakage (the runner's memory only knows earlier receipts): so
+`learned` refuses a trained run (`evaluation.item_categories_trained`, `backend` `trained`) or a
+run that combines one, whose scores for a receipt come from fits that saw later receipts;
+`cascade` and `average`, which fit nothing, take it.
 
 `run.json` adds `agreement`: over the usable labelled items, how often all runs give the same best
 category and how precise that shared category is (the auto-accept rule "all agree"), the combined
@@ -78,6 +81,8 @@ from evaluation.item_scores import summary as score_summary
 from evaluation.ocr_run import _open_private, git_commit, make_run_dir
 
 METHODS = ("cascade", "average", "learned")
+# A trained run (`evaluation.item_categories_trained`), refused by the learned combination.
+TRAINED_BACKEND = "trained"
 DEFAULT_FOLDS = 5
 MIN_LEARNED_ITEMS = 20
 SCORE_PLACES = 6
@@ -152,6 +157,15 @@ def without_receipts(one: InputRun, excluded: frozenset[str]) -> InputRun:
         return {key: value for key, value in values.items() if key[0] not in excluded}
 
     return InputRun(one.path, one.summary, keep(one.candidates), keep(one.seconds), keep(one.costs))
+
+
+def trained_by_receipt_folds(summary: dict[str, Any]) -> bool:
+    """Whether a run is, or combines, a trained run (`evaluation.item_categories_trained`): its
+    folds are random over receipts, so a receipt's scores come from fits that saw later receipts,
+    which the learned combination's forward-in-time folds would take in."""
+    return summary.get("backend") == TRAINED_BACKEND or any(
+        entry.get("backend") == TRAINED_BACKEND for entry in categoriser_entries(dict(summary))
+    )
 
 
 def read_input(run_dir: Path) -> InputRun:
@@ -425,6 +439,11 @@ def run(args: argparse.Namespace, out: TextIO = sys.stdout) -> dict[str, Any]:
         raise UsageError("the same run is given twice")
     for one in read:
         guards.check_made_with(dict(one.summary), export_sha256, lists.excluded_sha256, one.name)
+        if args.method == "learned" and trained_by_receipt_folds(one.summary):
+            raise UsageError(
+                f"{one.name} holds a trained run's scores: a learned combination cannot use them "
+                "(its scores for a receipt come from fits that saw later receipts)"
+            )
     inputs = [without_receipts(one, lists.excluded) for one in read]
     items_excluded = len(
         set().union(*(set(one.candidates) for one in read))

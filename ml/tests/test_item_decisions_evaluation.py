@@ -600,6 +600,29 @@ def test_a_cascade_keeps_the_deciding_runs_order(combo: dict[str, Any], tmp_path
     assert [c["category_slug"] for c in first["candidates"]] == [SLUGS[4], SLUGS[0]]
 
 
+@pytest.mark.parametrize(
+    "summary",
+    [
+        {"backend": "trained", "model_name": "item-tfidf-e5-logreg"},
+        {
+            "backend": "combined",
+            "model_name": "combined:average",
+            "combined_from": [{"backend": "trained", "model_name": "item-tfidf-e5-logreg"}],
+        },
+    ],
+)
+def test_a_learned_combination_refuses_a_trained_run(
+    combo: dict[str, Any], summary: dict[str, Any]
+) -> None:
+    run_json = combo["b"] / "run.json"
+    run_json.write_text(json.dumps({**json.loads(run_json.read_text()), **summary}))
+
+    with pytest.raises(UsageError, match=r"run-b holds a trained run's scores.*later receipts"):
+        combine.run(combine_args(combo, "--method", "learned", "--folds", "3"), io.StringIO())
+    averaged = combine.run(combine_args(combo, "--method", "average"), io.StringIO())
+    assert averaged["inputs"][1]["backend"] == summary["backend"]
+
+
 @pytest.mark.parametrize("value", ["nan", "inf"])
 def test_the_combiner_refuses_non_finite_numbers(combo: dict[str, Any], value: str) -> None:
     with pytest.raises(UsageError, match="finite"):

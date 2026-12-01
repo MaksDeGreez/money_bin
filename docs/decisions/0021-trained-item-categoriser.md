@@ -63,8 +63,11 @@ the n-gram range. A score of a tuned model on the folds it was tuned on would be
 
 `predictions.jsonl` has one line per labelled item, receipts in the runner's order, the top three
 categories by probability as `candidates`, `source` `model`, `cost_usd` and `seconds` null. A fold's
-fit is not one item's time, and a null keeps the file byte-identical for the same inputs; the
-encoder's load and encoding times and the seconds per fold are in `run.json`, with a `training`
+fit is not one item's time, and a null keeps the file byte-identical for the same inputs given the
+same embeddings (the tests prove it with a deterministic encoder; the real encoder's embeddings are
+not promised bit-identical from run to run on every machine). The results tables therefore show
+`n/a` for this run's seconds per item; the encoder's load and encoding times and the seconds per
+fold are in the private `run.json` only, with a `training`
 block (the features, the classifier's settings, the folds, the seed, the items and receipts per
 fold: numbers and fixed words only). The scores are not calibrated (`calibrated: false`). The
 console prints counts and timings only.
@@ -80,8 +83,10 @@ console prints counts and timings only.
 - Its scores must not be fed to `item_categories_combine --method learned`. That combiner is clean
   only when every input's score for an earlier receipt knows nothing of later labels
   (`docs/decisions/0016-decision-model-categoriser.md`, "Combinations are runs too, fitted without
-  leakage"); this run's scores for early receipts were fitted on later ones. The combiner does not
-  refuse such a run by itself; the rule is documented in `ml/README.md`.
+  leakage"); this run's scores for early receipts were fitted on later ones. The combiner refuses
+  it: under `--method learned`, an input whose `backend` is `trained`, or whose `combined_from`
+  lists a `trained` entry, is a usage error naming the run folder. `cascade` and `average`, which
+  fit nothing, still take it.
 - Nothing is sent anywhere: the names are encoded on this machine, from the local cache only.
 - The fit is made once on the real labels, after the export and the exclusion list are final (the
   run is refused by the harness otherwise). The model is not saved: the run is an evaluation, not
