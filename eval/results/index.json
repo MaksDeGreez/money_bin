@@ -1,0 +1,723 @@
+{
+  "comparisons": [
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T144058Z-openrouter-claude-sonnet-4.6.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T150203Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T150427Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "b": "20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit__vs__20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T144058Z-openrouter-claude-sonnet-4.6.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T150203Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T150427Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "b": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit__vs__20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T143838Z-openrouter-gpt-4.1-mini__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T143838Z-openrouter-gpt-4.1-mini__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T143838Z-openrouter-gpt-4.1-mini__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T144058Z-openrouter-claude-sonnet-4.6__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "b": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T144058Z-openrouter-claude-sonnet-4.6__vs__20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "b": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T144058Z-openrouter-claude-sonnet-4.6__vs__20261118T150203Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T144058Z-openrouter-claude-sonnet-4.6__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T144058Z-openrouter-claude-sonnet-4.6__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150203Z-openrouter-claude-sonnet-5.5__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "b": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150203Z-openrouter-claude-sonnet-5.5__vs__20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150203Z-openrouter-claude-sonnet-5.5__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150203Z-openrouter-claude-sonnet-5.5__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T144058Z-openrouter-claude-sonnet-4.6.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T150203Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T150743Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T150743Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150427Z-openrouter-claude-haiku-5.5__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150743Z-openrouter-gpt-6-luna",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150743Z-openrouter-gpt-6-luna__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T150743Z-openrouter-gpt-6-luna",
+      "b": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T150743Z-openrouter-gpt-6-luna__vs__20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "b": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261118T151403Z-openrouter-gpt-6-luna-pro__vs__20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T111623Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-claude-haiku-5.5__vs__20261201T111623Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-claude-haiku-5.5__vs__20261201T120927Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-claude-haiku-5.5__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-claude-haiku-5.5__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-gpt-6-luna",
+      "b": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-gpt-6-luna__vs__20261201T120927Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-gpt-6-luna",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-gpt-6-luna__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111623Z-openrouter-gpt-6-luna",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111623Z-openrouter-gpt-6-luna__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261130T233241Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T112115Z-decisions-jev-1.14-items",
+      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T112115Z-decisions-jev-1.14-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T112156Z-combined-learned-items",
+      "b": "20261130T233241Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T112156Z-combined-learned-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T112156Z-combined-learned-items",
+      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T112156Z-combined-learned-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261130T233241Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T114400Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T114400Z-openrouter-claude-haiku-5.5__vs__20261201T111623Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T120927Z-openrouter-claude-sonnet-5.5__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T120927Z-openrouter-claude-sonnet-5.5__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
+      "b": "20261130T233241Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T134755Z-trained-item-tfidf-e5-logreg-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
+      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T134755Z-trained-item-tfidf-e5-logreg-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    }
+  ],
+  "inputs": {
+    "excluded_receipts": 1,
+    "ground_truth": {
+      "categories_not_reviewed": 0,
+      "categories_reviewed": 106,
+      "excluded_checked_differs": 0,
+      "excluded_listed": 1,
+      "excluded_qr_disagrees": 0,
+      "lines": 107,
+      "not_in_receipt_set": 0,
+      "source_dps_xml": 0,
+      "source_manual": 106,
+      "unchecked": 106,
+      "without_ingest_id": 0
+    },
+    "ground_truth_sha256": "b573cf7ccb91263b7079d65c665ca23053560e771f6393138b7ee070b7c55168",
+    "matching": {
+      "amount_weight": 0.5,
+      "match_threshold": 0.8,
+      "name_threshold": 0.6,
+      "name_weight": 0.5,
+      "normalisation_version": 2
+    },
+    "receipt_set_receipts": 300,
+    "receipt_set_sha256": "5c368259d45d0b31635c7b849943cbb568fea76db19656256d187522bfcb4d7c",
+    "receipt_set_with_qr": 61,
+    "resamples": 1000,
+    "seed": 42,
+    "sideways_receipts": 12
+  },
+  "results_version": 4,
+  "runs": [
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit",
+      "model_version": "fdcc572e8b05ba9daeaf71be8c9e4267c826ff9b",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T121850Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": true,
+      "file": "runs/20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit",
+      "model_version": "fdcc572e8b05ba9daeaf71be8c9e4267c826ff9b",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T124148Z-mlx-qwen2.5-vl-7b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T125458Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": true,
+      "file": "runs/20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T130634Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct.json",
+      "model_name": "qwen/qwen3-vl-235b-a22b-instruct",
+      "model_version": "qwen/qwen3-vl-235b-a22b-instruct",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T143102Z-openrouter-qwen3-vl-235b-a22b-instruct",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T143838Z-openrouter-gpt-4.1-mini.json",
+      "model_name": "openai/gpt-4.1-mini",
+      "model_version": "openai/gpt-4.1-mini-2025-04-14",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T143838Z-openrouter-gpt-4.1-mini",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T144058Z-openrouter-claude-sonnet-4.6.json",
+      "model_name": "anthropic/claude-sonnet-4.6",
+      "model_version": "anthropic/claude-4.6-sonnet-20260217",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T144058Z-openrouter-claude-sonnet-4.6",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T150203Z-openrouter-claude-sonnet-5.5.json",
+      "model_name": "anthropic/claude-sonnet-5.5",
+      "model_version": "anthropic/claude-sonnet-5.5-20260928",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T150203Z-openrouter-claude-sonnet-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T150427Z-openrouter-claude-haiku-5.5.json",
+      "model_name": "anthropic/claude-haiku-5.5",
+      "model_version": "anthropic/claude-haiku-5.5-20261007",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T150427Z-openrouter-claude-haiku-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T150743Z-openrouter-gpt-6-luna.json",
+      "model_name": "openai/gpt-6-luna",
+      "model_version": "openai/gpt-6-luna-20260922",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T150743Z-openrouter-gpt-6-luna",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261118T151403Z-openrouter-gpt-6-luna-pro.json",
+      "model_name": "openai/gpt-6-luna-pro",
+      "model_version": "openai/gpt-6-luna-pro-20260922",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261118T151403Z-openrouter-gpt-6-luna-pro",
+      "task": "ocr"
+    },
+    {
+      "backend": "decisions",
+      "crops": false,
+      "file": "runs/20261130T233241Z-decisions-jev-1.14-items.json",
+      "model_name": "typesafe/jev-1.14",
+      "model_version": "typesafe/jev-1.14-20261014",
+      "prompt_version": "30f61f414d50",
+      "run_id": "20261130T233241Z-decisions-jev-1.14-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T111623Z-openrouter-claude-haiku-5.5.json",
+      "model_name": "anthropic/claude-haiku-5.5",
+      "model_version": "anthropic/claude-haiku-5.5-20261007",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T111623Z-openrouter-claude-haiku-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T111623Z-openrouter-gpt-6-luna.json",
+      "model_name": "openai/gpt-6-luna",
+      "model_version": "openai/gpt-6-luna-20260922",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T111623Z-openrouter-gpt-6-luna",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "83c962ceb1fc",
+      "run_id": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "decisions",
+      "crops": false,
+      "file": "runs/20261201T112115Z-decisions-jev-1.14-items.json",
+      "model_name": "typesafe/jev-1.14",
+      "model_version": "typesafe/jev-1.14-20261014",
+      "prompt_version": "95e884bf5068",
+      "run_id": "20261201T112115Z-decisions-jev-1.14-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "combined",
+      "crops": false,
+      "file": "runs/20261201T112156Z-combined-learned-items.json",
+      "model_name": "combined:learned",
+      "model_version": null,
+      "prompt_version": "6eb0f40b8ebe",
+      "run_id": "20261201T112156Z-combined-learned-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "83c962ceb1fc",
+      "run_id": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "openrouter",
+      "crops": true,
+      "file": "runs/20261201T114400Z-openrouter-claude-haiku-5.5.json",
+      "model_name": "anthropic/claude-haiku-5.5",
+      "model_version": "anthropic/claude-haiku-5.5-20261007",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T114400Z-openrouter-claude-haiku-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T120927Z-openrouter-claude-sonnet-5.5.json",
+      "model_name": "anthropic/claude-sonnet-5.5",
+      "model_version": "anthropic/claude-sonnet-5.5-20260928",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "task": "ocr"
+    },
+    {
+      "backend": "trained",
+      "crops": false,
+      "file": "runs/20261201T134755Z-trained-item-tfidf-e5-logreg-items.json",
+      "model_name": "item-tfidf-e5-logreg",
+      "model_version": "v1",
+      "prompt_version": null,
+      "run_id": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
+      "task": "item_categories"
+    }
+  ]
+}

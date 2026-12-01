@@ -1,0 +1,523 @@
+{
+  "auto_accept": {
+    "coverage": 0.945806,
+    "min_confidence": 0.42,
+    "precision": 0.952251,
+    "rows": 733,
+    "target_precision": 0.95
+  },
+  "by_source": {
+    "model": {
+      "accuracy": {
+        "ci95": [
+          0.915164,
+          0.957791
+        ],
+        "value": 0.938065
+      },
+      "calibration": {
+        "bins": [
+          {
+            "high": 0.1,
+            "low": 0.0,
+            "mean_score": 0.05,
+            "rows": 1,
+            "share_correct": 0.0
+          },
+          {
+            "high": 0.2,
+            "low": 0.1,
+            "mean_score": 0.163333,
+            "rows": 3,
+            "share_correct": 0.666667
+          },
+          {
+            "high": 0.3,
+            "low": 0.2,
+            "mean_score": 0.251,
+            "rows": 10,
+            "share_correct": 0.8
+          },
+          {
+            "high": 0.4,
+            "low": 0.3,
+            "mean_score": 0.3465,
+            "rows": 20,
+            "share_correct": 0.7
+          },
+          {
+            "high": 0.5,
+            "low": 0.4,
+            "mean_score": 0.434348,
+            "rows": 23,
+            "share_correct": 0.73913
+          },
+          {
+            "high": 0.6,
+            "low": 0.5,
+            "mean_score": 0.546471,
+            "rows": 17,
+            "share_correct": 0.647059
+          },
+          {
+            "high": 0.7,
+            "low": 0.6,
+            "mean_score": 0.651379,
+            "rows": 29,
+            "share_correct": 0.827586
+          },
+          {
+            "high": 0.8,
+            "low": 0.7,
+            "mean_score": 0.742826,
+            "rows": 46,
+            "share_correct": 0.869565
+          },
+          {
+            "high": 0.9,
+            "low": 0.8,
+            "mean_score": 0.855984,
+            "rows": 127,
+            "share_correct": 0.913386
+          },
+          {
+            "high": 1.0,
+            "low": 0.9,
+            "mean_score": 0.954208,
+            "rows": 499,
+            "share_correct": 0.991984
+          }
+        ],
+        "brier": {
+          "ci95": [
+            0.052936,
+            0.075855
+          ],
+          "value": 0.06377
+        },
+        "ece": {
+          "ci95": [
+            0.060533,
+            0.094918
+          ],
+          "value": 0.077316
+        },
+        "rows": 775,
+        "rows_without_score": 0
+      },
+      "items": 775,
+      "macro_f1": {
+        "ci95": [
+          0.548313,
+          0.744636
+        ],
+        "value": 0.665767
+      },
+      "top3_accuracy": {
+        "ci95": [
+          0.950138,
+          0.987237
+        ],
+        "value": 0.971613
+      },
+      "weighted_f1": {
+        "ci95": [
+          0.920067,
+          0.963936
+        ],
+        "value": 0.945259
+      }
+    }
+  },
+  "calibration": {
+    "bins": [
+      {
+        "high": 0.1,
+        "low": 0.0,
+        "mean_score": 0.05,
+        "rows": 1,
+        "share_correct": 0.0
+      },
+      {
+        "high": 0.2,
+        "low": 0.1,
+        "mean_score": 0.163333,
+        "rows": 3,
+        "share_correct": 0.666667
+      },
+      {
+        "high": 0.3,
+        "low": 0.2,
+        "mean_score": 0.251,
+        "rows": 10,
+        "share_correct": 0.8
+      },
+      {
+        "high": 0.4,
+        "low": 0.3,
+        "mean_score": 0.3465,
+        "rows": 20,
+        "share_correct": 0.7
+      },
+      {
+        "high": 0.5,
+        "low": 0.4,
+        "mean_score": 0.434348,
+        "rows": 23,
+        "share_correct": 0.73913
+      },
+      {
+        "high": 0.6,
+        "low": 0.5,
+        "mean_score": 0.546471,
+        "rows": 17,
+        "share_correct": 0.647059
+      },
+      {
+        "high": 0.7,
+        "low": 0.6,
+        "mean_score": 0.651379,
+        "rows": 29,
+        "share_correct": 0.827586
+      },
+      {
+        "high": 0.8,
+        "low": 0.7,
+        "mean_score": 0.742826,
+        "rows": 46,
+        "share_correct": 0.869565
+      },
+      {
+        "high": 0.9,
+        "low": 0.8,
+        "mean_score": 0.855984,
+        "rows": 127,
+        "share_correct": 0.913386
+      },
+      {
+        "high": 1.0,
+        "low": 0.9,
+        "mean_score": 0.954208,
+        "rows": 499,
+        "share_correct": 0.991984
+      }
+    ],
+    "brier": {
+      "ci95": [
+        0.052355,
+        0.076922
+      ],
+      "value": 0.06377
+    },
+    "ece": {
+      "ci95": [
+        0.059221,
+        0.09651
+      ],
+      "value": 0.077316
+    },
+    "rows": 775,
+    "rows_without_score": 0,
+    "scores_calibrated": false
+  },
+  "card_slips": {
+    "accuracy": null,
+    "receipts": 0,
+    "top3_accuracy": null
+  },
+  "confusion": {
+    "alcohol-tobacco/alcohol-tobacco": {
+      "alcohol-tobacco/alcohol-tobacco": 87,
+      "groceries/groceries": 1,
+      "other/other-spending": 1
+    },
+    "car/fuel": {
+      "car/fuel": 10
+    },
+    "eating-out/cafes-bars-restaurants": {
+      "groceries/groceries": 1
+    },
+    "eating-out/takeaway-fast-food": {
+      "eating-out/cafes-bars-restaurants": 3,
+      "eating-out/takeaway-fast-food": 59,
+      "groceries/groceries": 5,
+      "other/other-spending": 1
+    },
+    "groceries/groceries": {
+      "_other": 1,
+      "alcohol-tobacco/alcohol-tobacco": 1,
+      "eating-out/cafes-bars-restaurants": 1,
+      "eating-out/takeaway-fast-food": 4,
+      "groceries/groceries": 536,
+      "household-shopping/household-supplies": 12
+    },
+    "health/health-pharmacy": {
+      "_other": 1,
+      "health/health-pharmacy": 5,
+      "household-shopping/household-supplies": 1
+    },
+    "household-shopping/clothing-accessories": {
+      "groceries/groceries": 3,
+      "household-shopping/clothing-accessories": 5,
+      "household-shopping/household-supplies": 2,
+      "other/other-spending": 2
+    },
+    "household-shopping/household-supplies": {
+      "_other": 4,
+      "groceries/groceries": 2,
+      "household-shopping/household-supplies": 21,
+      "other/other-spending": 2
+    },
+    "other/other-spending": {
+      "other/other-spending": 2
+    },
+    "sports-fitness/sports-fitness": {
+      "sports-fitness/sports-fitness": 2
+    }
+  },
+  "cost_usd": {
+    "complete": true,
+    "items_with_cost": 775,
+    "items_without_cost": 0,
+    "per_1000_items_usd": "0.0131",
+    "per_item_usd": "0.000013",
+    "total_usd": "0.010143881995"
+  },
+  "counts": {
+    "adjustment_lines": 0,
+    "items_without_prediction": 0,
+    "receipts": 106,
+    "receipts_admitted_by_review": 106,
+    "receipts_excluded_listed": 0,
+    "receipts_excluded_prefilled": 0,
+    "receipts_excluded_prefilled_unknown": 0,
+    "receipts_not_in_receipt_set": 0,
+    "receipts_not_reviewed": 0,
+    "receipts_reviewed": 106,
+    "receipts_without_category_truth": 0,
+    "unlabelled_card_slips": 0,
+    "unlabelled_items": 0,
+    "unmatched_lines": 0
+  },
+  "coverage": {
+    "at_coverage": [
+      {
+        "coverage": 0.171613,
+        "min_confidence": 0.98,
+        "precision": 1.0,
+        "rows": 133,
+        "target_coverage": 0.1
+      },
+      {
+        "coverage": 0.252903,
+        "min_confidence": 0.97,
+        "precision": 1.0,
+        "rows": 196,
+        "target_coverage": 0.25
+      },
+      {
+        "coverage": 0.539355,
+        "min_confidence": 0.93,
+        "precision": 0.992823,
+        "rows": 418,
+        "target_coverage": 0.5
+      },
+      {
+        "coverage": 0.754839,
+        "min_confidence": 0.84,
+        "precision": 0.984615,
+        "rows": 585,
+        "target_coverage": 0.75
+      },
+      {
+        "coverage": 0.901935,
+        "min_confidence": 0.61,
+        "precision": 0.962804,
+        "rows": 699,
+        "target_coverage": 0.9
+      },
+      {
+        "coverage": 1.0,
+        "min_confidence": 0.05,
+        "precision": 0.938065,
+        "rows": 775,
+        "target_coverage": 1.0
+      }
+    ],
+    "at_threshold": [
+      {
+        "coverage": 0.926452,
+        "precision": 0.955432,
+        "rows": 718,
+        "threshold": 0.5
+      },
+      {
+        "coverage": 0.867097,
+        "precision": 0.96875,
+        "rows": 672,
+        "threshold": 0.7
+      },
+      {
+        "coverage": 0.643871,
+        "precision": 0.991984,
+        "rows": 499,
+        "threshold": 0.9
+      }
+    ]
+  },
+  "headline": {
+    "accuracy": {
+      "ci95": [
+        0.913593,
+        0.959049
+      ],
+      "value": 0.938065
+    },
+    "items": 775,
+    "macro_f1": {
+      "ci95": [
+        0.549454,
+        0.735482
+      ],
+      "value": 0.665767
+    },
+    "top3_accuracy": {
+      "ci95": [
+        0.949144,
+        0.986516
+      ],
+      "value": 0.971613
+    },
+    "weighted_f1": {
+      "ci95": [
+        0.920731,
+        0.964693
+      ],
+      "value": 0.945259
+    }
+  },
+  "per_class": [
+    {
+      "category_slug": "_other",
+      "f1": 0.0,
+      "predicted": 6,
+      "support": 0
+    },
+    {
+      "category_slug": "alcohol-tobacco/alcohol-tobacco",
+      "f1": 0.983051,
+      "predicted": 88,
+      "support": 89
+    },
+    {
+      "category_slug": "car/fuel",
+      "f1": 1.0,
+      "predicted": 10,
+      "support": 10
+    },
+    {
+      "category_slug": "eating-out/cafes-bars-restaurants",
+      "f1": 0.0,
+      "predicted": 4,
+      "support": 1
+    },
+    {
+      "category_slug": "eating-out/takeaway-fast-food",
+      "f1": 0.900763,
+      "predicted": 63,
+      "support": 68
+    },
+    {
+      "category_slug": "groceries/groceries",
+      "f1": 0.971895,
+      "predicted": 548,
+      "support": 555
+    },
+    {
+      "category_slug": "health/health-pharmacy",
+      "f1": 0.833333,
+      "predicted": 5,
+      "support": 7
+    },
+    {
+      "category_slug": "household-shopping/clothing-accessories",
+      "f1": 0.588235,
+      "predicted": 5,
+      "support": 12
+    },
+    {
+      "category_slug": "household-shopping/household-supplies",
+      "f1": 0.646154,
+      "predicted": 36,
+      "support": 29
+    },
+    {
+      "category_slug": "other/other-spending",
+      "f1": 0.4,
+      "predicted": 8,
+      "support": 2
+    },
+    {
+      "category_slug": "sports-fitness/sports-fitness",
+      "f1": 1.0,
+      "predicted": 2,
+      "support": 2
+    }
+  ],
+  "results_version": 4,
+  "run": {
+    "backend": "decisions",
+    "combined_from": [
+      {
+        "backend": "mlx",
+        "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+        "run_id": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items"
+      },
+      {
+        "backend": "label-memory",
+        "model_name": "label-memory",
+        "run_id": null
+      }
+    ],
+    "constrained_decoding": null,
+    "counts": {
+      "failed_items": 0,
+      "items": 775,
+      "labelled_items": 775,
+      "labels_outside_categories": 0,
+      "memory_items": 0,
+      "model_items": 775,
+      "receipts": 106,
+      "receipts_excluded_listed": 1,
+      "receipts_failed": 0,
+      "receipts_selected": 106
+    },
+    "crops": false,
+    "filters": {
+      "ids_file": null,
+      "limit": null,
+      "only_tax_qr": null
+    },
+    "finished_at": "2026-12-01T11:21:55.023172+00:00",
+    "git_dirty": false,
+    "git_sha": "4c6772bd1613afed3b75f907d5489bf5cf33dcfa",
+    "image_max_side": null,
+    "load_seconds": 0.473,
+    "max_tokens": null,
+    "model_name": "typesafe/jev-1.14",
+    "model_version": "typesafe/jev-1.14-20261014",
+    "peak_memory_gb": null,
+    "prompt_version": "95e884bf5068",
+    "run_id": "20261201T112115Z-decisions-jev-1.14-items",
+    "started_at": "2026-12-01T11:21:15.116095+00:00",
+    "stopped": null,
+    "structured_output": null,
+    "task": "item_categories"
+  },
+  "seconds_per_item": {
+    "count": 775,
+    "mean": 0.051,
+    "median": 0.046,
+    "p90": 0.067
+  }
+}
