@@ -12,6 +12,11 @@
 | 20261201T111623Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | multi_photo | 20 | 75.0 [11.7, 100.0] | 75.0 [11.7, 100.0] | 76.0 [50.6, 94.6] |
 | 20261201T111623Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | sideways | 3 | 66.7 [0.0, 100.0] | 100.0 [100.0, 100.0] | n/a |
 | 20261201T111623Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | upright | 144 | 92.6 [85.1, 98.3] | 90.9 [82.9, 98.0] | 87.7 [80.6, 93.8] |
+| 20261201T141916Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | fiscal | 147 | 100.0 [100.0, 100.0] | 96.6 [90.7, 100.0] | 97.4 [94.9, 99.2] |
+| 20261201T141916Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | one_photo | 127 | 100.0 [100.0, 100.0] | 98.1 [94.1, 100.0] | 96.5 [93.0, 99.2] |
+| 20261201T141916Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | multi_photo | 20 | 100.0 [100.0, 100.0] | 75.0 [25.0, 100.0] | 99.5 [98.3, 100.0] |
+| 20261201T141916Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | sideways | 3 | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | n/a |
+| 20261201T141916Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | full | upright | 144 | 100.0 [100.0, 100.0] | 96.4 [90.9, 100.0] | 97.4 [94.8, 99.3] |
 | 20261201T114400Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | crops | fiscal | 147 | 89.5 [79.7, 96.5] | 87.9 [78.8, 96.5] | 82.1 [72.9, 89.6] |
 | 20261201T114400Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | crops | one_photo | 127 | 88.7 [79.3, 96.4] | 87.0 [77.3, 94.8] | 89.6 [82.5, 95.3] |
 | 20261201T114400Z-openrouter-claude-haiku-5.5 | anthropic/claude-haiku-5.5 | crops | multi_photo | 20 | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 56.6 [26.8, 80.7] |

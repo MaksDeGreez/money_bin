@@ -10,10 +10,10 @@
     "memory": {
       "accuracy": {
         "ci95": [
-          0.990383,
+          1.0,
           1.0
         ],
-        "value": 0.997143
+        "value": 1.0
       },
       "calibration": {
         "bins": [
@@ -69,38 +69,38 @@
           {
             "high": 0.8,
             "low": 0.7,
-            "mean_score": 0.761905,
-            "rows": 1,
-            "share_correct": 1.0
+            "mean_score": null,
+            "rows": 0,
+            "share_correct": null
           },
           {
             "high": 0.9,
             "low": 0.8,
-            "mean_score": 0.887511,
-            "rows": 109,
+            "mean_score": 0.888889,
+            "rows": 107,
             "share_correct": 1.0
           },
           {
             "high": 1.0,
             "low": 0.9,
-            "mean_score": 0.955552,
-            "rows": 240,
-            "share_correct": 0.995833
+            "mean_score": 0.955599,
+            "rows": 243,
+            "share_correct": 1.0
           }
         ],
         "brier": {
           "ci95": [
-            0.005316,
-            0.014642
+            0.004826,
+            0.006187
           ],
-          "value": 0.008392
+          "value": 0.005524
         },
         "ece": {
           "ci95": [
-            0.05423,
-            0.069804
+            0.059397,
+            0.069777
           ],
-          "value": 0.063334
+          "value": 0.064795
         },
         "rows": 350,
         "rows_without_score": 0
@@ -108,33 +108,33 @@
       "items": 350,
       "macro_f1": {
         "ci95": [
-          0.798627,
+          1.0,
           1.0
         ],
-        "value": 0.79962
+        "value": 1.0
       },
       "top3_accuracy": {
         "ci95": [
-          0.990383,
+          1.0,
           1.0
         ],
-        "value": 0.997143
+        "value": 1.0
       },
       "weighted_f1": {
         "ci95": [
-          0.985606,
+          1.0,
           1.0
         ],
-        "value": 0.995717
+        "value": 1.0
       }
     },
     "model": {
       "accuracy": {
         "ci95": [
-          0.76649,
-          0.867038
+          0.755867,
+          0.848411
         ],
-        "value": 0.823529
+        "value": 0.804706
       },
       "calibration": {
         "bins": [
@@ -185,43 +185,43 @@
             "low": 0.6,
             "mean_score": 0.641038,
             "rows": 3,
-            "share_correct": 0.333333
+            "share_correct": 0.0
           },
           {
             "high": 0.8,
             "low": 0.7,
             "mean_score": 0.754148,
             "rows": 6,
-            "share_correct": 0.333333
+            "share_correct": 0.5
           },
           {
             "high": 0.9,
             "low": 0.8,
             "mean_score": 0.85638,
             "rows": 5,
-            "share_correct": 0.4
+            "share_correct": 0.2
           },
           {
             "high": 1.0,
             "low": 0.9,
             "mean_score": 0.998442,
             "rows": 407,
-            "share_correct": 0.842752
+            "share_correct": 0.825553
           }
         ],
         "brier": {
           "ci95": [
-            0.120811,
-            0.210009
+            0.13966,
+            0.231721
           ],
-          "value": 0.16479
+          "value": 0.18232
         },
         "ece": {
           "ci95": [
-            0.120731,
-            0.2115
+            0.140426,
+            0.231621
           ],
-          "value": 0.163
+          "value": 0.181823
         },
         "rows": 425,
         "rows_without_score": 0
@@ -229,24 +229,24 @@
       "items": 425,
       "macro_f1": {
         "ci95": [
-          0.479062,
-          0.733146
+          0.466619,
+          0.668299
         ],
-        "value": 0.611669
+        "value": 0.575291
       },
       "top3_accuracy": {
         "ci95": [
-          0.907398,
-          0.978424
+          0.911427,
+          0.977957
         ],
         "value": 0.950588
       },
       "weighted_f1": {
         "ci95": [
-          0.780448,
-          0.87737
+          0.770812,
+          0.857069
         ],
-        "value": 0.83523
+        "value": 0.815973
       }
     }
   },
@@ -299,43 +299,43 @@
         "low": 0.6,
         "mean_score": 0.641038,
         "rows": 3,
-        "share_correct": 0.333333
+        "share_correct": 0.0
       },
       {
         "high": 0.8,
         "low": 0.7,
-        "mean_score": 0.755256,
-        "rows": 7,
-        "share_correct": 0.428571
+        "mean_score": 0.754148,
+        "rows": 6,
+        "share_correct": 0.5
       },
       {
         "high": 0.9,
         "low": 0.8,
-        "mean_score": 0.886146,
-        "rows": 114,
-        "share_correct": 0.973684
+        "mean_score": 0.887438,
+        "rows": 112,
+        "share_correct": 0.964286
       },
       {
         "high": 1.0,
         "low": 0.9,
-        "mean_score": 0.982533,
-        "rows": 647,
-        "share_correct": 0.899536
+        "mean_score": 0.982425,
+        "rows": 650,
+        "share_correct": 0.890769
       }
     ],
     "brier": {
       "ci95": [
-        0.068273,
-        0.123017
+        0.077964,
+        0.130889
       ],
-      "value": 0.094159
+      "value": 0.102477
     },
     "ece": {
       "ci95": [
-        0.060917,
-        0.11733
+        0.066517,
+        0.123901
       ],
-      "value": 0.086538
+      "value": 0.092659
     },
     "rows": 775,
     "rows_without_score": 0,
@@ -365,12 +365,12 @@
       "_other": 1,
       "alcohol-tobacco/alcohol-tobacco": 30,
       "eating-out/takeaway-fast-food": 7,
-      "groceries/groceries": 506,
+      "groceries/groceries": 442,
       "health/health-pharmacy": 1,
-      "household-shopping/household-supplies": 10
+      "household-shopping/household-supplies": 5
     },
     "health/health-pharmacy": {
-      "health/health-pharmacy": 6,
+      "health/health-pharmacy": 5,
       "household-shopping/household-supplies": 1
     },
     "household-shopping/clothing-accessories": {
@@ -380,13 +380,13 @@
       "other/other-spending": 5
     },
     "household-shopping/household-supplies": {
-      "groceries/groceries": 2,
-      "health/health-pharmacy": 1,
-      "household-shopping/household-supplies": 26
+      "groceries/groceries": 12,
+      "health/health-pharmacy": 2,
+      "household-shopping/household-supplies": 85,
+      "other/other-spending": 1
     },
     "other/other-spending": {
-      "groceries/groceries": 1,
-      "other/other-spending": 1
+      "groceries/groceries": 1
     },
     "sports-fitness/sports-fitness": {
       "sports-fitness/sports-fitness": 2
@@ -421,42 +421,42 @@
       {
         "coverage": 0.416774,
         "min_confidence": 1.0,
-        "precision": 0.888545,
+        "precision": 0.866873,
         "rows": 323,
         "target_coverage": 0.1
       },
       {
         "coverage": 0.416774,
         "min_confidence": 1.0,
-        "precision": 0.888545,
+        "precision": 0.866873,
         "rows": 323,
         "target_coverage": 0.25
       },
       {
         "coverage": 0.500645,
         "min_confidence": 0.99478,
-        "precision": 0.858247,
+        "precision": 0.835052,
         "rows": 388,
         "target_coverage": 0.5
       },
       {
-        "coverage": 0.757419,
+        "coverage": 0.76129,
         "min_confidence": 0.941176,
-        "precision": 0.894378,
-        "rows": 587,
+        "precision": 0.884746,
+        "rows": 590,
         "target_coverage": 0.75
       },
       {
-        "coverage": 0.972903,
+        "coverage": 0.976774,
         "min_confidence": 0.888889,
-        "precision": 0.913793,
-        "rows": 754,
+        "precision": 0.906209,
+        "rows": 757,
         "target_coverage": 0.9
       },
       {
         "coverage": 1.0,
         "min_confidence": 0.5,
-        "precision": 0.901935,
+        "precision": 0.892903,
         "rows": 775,
         "target_coverage": 1.0
       }
@@ -464,20 +464,20 @@
     "at_threshold": [
       {
         "coverage": 1.0,
-        "precision": 0.901935,
+        "precision": 0.892903,
         "rows": 775,
         "threshold": 0.5
       },
       {
         "coverage": 0.990968,
-        "precision": 0.90625,
+        "precision": 0.898438,
         "rows": 768,
         "threshold": 0.7
       },
       {
-        "coverage": 0.834839,
-        "precision": 0.899536,
-        "rows": 647,
+        "coverage": 0.83871,
+        "precision": 0.890769,
+        "rows": 650,
         "threshold": 0.9
       }
     ]
@@ -485,32 +485,32 @@
   "headline": {
     "accuracy": {
       "ci95": [
-        0.870467,
-        0.929777
+        0.862344,
+        0.92011
       ],
-      "value": 0.901935
+      "value": 0.892903
     },
     "items": 775,
     "macro_f1": {
       "ci95": [
-        0.526146,
-        0.769282
+        0.526816,
+        0.71536
       ],
-      "value": 0.640873
+      "value": 0.619133
     },
     "top3_accuracy": {
       "ci95": [
-        0.951949,
-        0.987122
+        0.950903,
+        0.988822
       ],
-      "value": 0.971613
+      "value": 0.972903
     },
     "weighted_f1": {
       "ci95": [
-        0.878407,
-        0.934108
+        0.869088,
+        0.924886
       ],
-      "value": 0.908027
+      "value": 0.89902
     }
   },
   "per_class": [
@@ -546,15 +546,15 @@
     },
     {
       "category_slug": "groceries/groceries",
-      "f1": 0.942272,
-      "predicted": 519,
-      "support": 555
+      "f1": 0.929548,
+      "predicted": 465,
+      "support": 486
     },
     {
       "category_slug": "health/health-pharmacy",
-      "f1": 0.8,
+      "f1": 0.714286,
       "predicted": 8,
-      "support": 7
+      "support": 6
     },
     {
       "category_slug": "household-shopping/clothing-accessories",
@@ -564,15 +564,15 @@
     },
     {
       "category_slug": "household-shopping/household-supplies",
-      "f1": 0.776119,
-      "predicted": 38,
-      "support": 29
+      "f1": 0.885417,
+      "predicted": 92,
+      "support": 100
     },
     {
       "category_slug": "other/other-spending",
-      "f1": 0.25,
+      "f1": 0.0,
       "predicted": 6,
-      "support": 2
+      "support": 1
     },
     {
       "category_slug": "sports-fitness/sports-fitness",
@@ -604,26 +604,26 @@
       "limit": null,
       "only_tax_qr": null
     },
-    "finished_at": "2026-12-01T11:21:12.580075+00:00",
+    "finished_at": "2026-12-01T14:49:39.613624+00:00",
     "git_dirty": false,
-    "git_sha": "4c6772bd1613afed3b75f907d5489bf5cf33dcfa",
+    "git_sha": "df65d19819cd190768044e69401bf39e4961ef21",
     "image_max_side": null,
-    "load_seconds": 4.645,
+    "load_seconds": 5.662,
     "max_tokens": null,
     "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
     "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
     "peak_memory_gb": null,
     "prompt_version": "83c962ceb1fc",
-    "run_id": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-    "started_at": "2026-12-01T11:16:24.292025+00:00",
+    "run_id": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+    "started_at": "2026-12-01T14:44:31.149800+00:00",
     "stopped": null,
     "structured_output": null,
     "task": "item_categories"
   },
   "seconds_per_item": {
     "count": 775,
-    "mean": 0.365,
-    "median": 0.613,
-    "p90": 0.68
+    "mean": 0.389,
+    "median": 0.656,
+    "p90": 0.723
   }
 }
