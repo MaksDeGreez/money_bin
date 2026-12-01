@@ -1,0 +1,58 @@
+{
+  "a": "20261201T112156Z-combined-learned-items",
+  "b": "20261130T233241Z-decisions-jev-1.14-items",
+  "declared": true,
+  "differences": {
+    "accuracy": {
+      "a": 0.925161,
+      "b": 0.87871,
+      "ci95": [
+        -0.002647,
+        0.081231
+      ],
+      "difference": 0.046452
+    },
+    "macro_f1": {
+      "a": 0.721594,
+      "b": 0.574311,
+      "ci95": [
+        0.011879,
+        0.272029
+      ],
+      "difference": 0.147283
+    },
+    "top3_accuracy": {
+      "a": 0.96,
+      "b": 0.993548,
+      "ci95": [
+        -0.063365,
+        -0.011269
+      ],
+      "difference": -0.033548
+    },
+    "weighted_f1": {
+      "a": 0.916364,
+      "b": 0.906331,
+      "ci95": [
+        -0.049559,
+        0.043191
+      ],
+      "difference": 0.010033
+    }
+  },
+  "dimension": "declared",
+  "items": 775,
+  "mcnemar": {
+    "top1": {
+      "a_only_correct": 71,
+      "b_only_correct": 35,
+      "chi2_corrected": 11.556604,
+      "chi2_p_value": 0.000675,
+      "exact_p_value": 0.000606,
+      "items": 775
+    }
+  },
+  "receipts": 106,
+  "results_version": 4,
+  "task": "item_categories"
+}

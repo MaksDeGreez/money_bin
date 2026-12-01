@@ -1,0 +1,261 @@
+{
+  "a": "20261201T111623Z-openrouter-gpt-6-luna",
+  "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+  "declared": true,
+  "differences": {
+    "fields.date": {
+      "a": 1.0,
+      "b": 1.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "difference": 0.0,
+      "receipts": 17
+    },
+    "fields.fiscal_number": {
+      "a": 0.882353,
+      "b": 0.529412,
+      "ci95": [
+        0.066667,
+        0.625
+      ],
+      "difference": 0.352941,
+      "receipts": 17
+    },
+    "fields.receipt_number": {
+      "a": 0.705882,
+      "b": 0.411765,
+      "ci95": [
+        0.0,
+        0.571429
+      ],
+      "difference": 0.294118,
+      "receipts": 17
+    },
+    "fields.time": {
+      "a": 1.0,
+      "b": 0.941176,
+      "ci95": [
+        0.0,
+        0.2
+      ],
+      "difference": 0.058824,
+      "receipts": 17
+    },
+    "fields.total": {
+      "a": 1.0,
+      "b": 0.9375,
+      "ci95": [
+        0.0,
+        0.2
+      ],
+      "difference": 0.0625,
+      "receipts": 16
+    },
+    "items.cer_normalised": {
+      "a": 0.051945,
+      "b": 0.080336,
+      "ci95": [
+        -0.04891,
+        -0.006342
+      ],
+      "difference": -0.028391,
+      "receipts": 74
+    },
+    "items.lenient.f1_micro": {
+      "a": 0.897059,
+      "b": 0.514676,
+      "ci95": [
+        0.265468,
+        0.489155
+      ],
+      "difference": 0.382383,
+      "receipts": 104
+    },
+    "items.main.f1_macro": {
+      "a": 0.901554,
+      "b": 0.440364,
+      "ci95": [
+        0.374738,
+        0.546346
+      ],
+      "difference": 0.46119,
+      "receipts": 104
+    },
+    "items.main.f1_micro": {
+      "a": 0.886364,
+      "b": 0.394539,
+      "ci95": [
+        0.374913,
+        0.60137
+      ],
+      "difference": 0.491824,
+      "receipts": 104
+    },
+    "items.main.precision": {
+      "a": 0.91516,
+      "b": 0.408408,
+      "ci95": [
+        0.387901,
+        0.609696
+      ],
+      "difference": 0.506752,
+      "receipts": 99
+    },
+    "items.main.recall": {
+      "a": 0.865535,
+      "b": 0.377285,
+      "ci95": [
+        0.359674,
+        0.610264
+      ],
+      "difference": 0.488251,
+      "receipts": 104
+    },
+    "items.quantity_match": {
+      "a": 0.997942,
+      "b": 0.801471,
+      "ci95": [
+        0.118585,
+        0.288308
+      ],
+      "difference": 0.196472,
+      "receipts": 74
+    },
+    "items.strict.f1_micro": {
+      "a": 0.870321,
+      "b": 0.327645,
+      "ci95": [
+        0.435504,
+        0.639396
+      ],
+      "difference": 0.542676,
+      "receipts": 104
+    },
+    "items.unit_price_match": {
+      "a": 0.940789,
+      "b": 0.76652,
+      "ci95": [
+        0.072097,
+        0.278682
+      ],
+      "difference": 0.17427,
+      "receipts": 69
+    },
+    "items_sum_to_total": {
+      "a": 0.780952,
+      "b": 0.295238,
+      "ci95": [
+        0.390476,
+        0.586637
+      ],
+      "difference": 0.485714,
+      "receipts": 105
+    },
+    "kind": {
+      "a": 0.980769,
+      "b": 0.951923,
+      "ci95": [
+        -0.019422,
+        0.078431
+      ],
+      "difference": 0.028846,
+      "receipts": 104
+    },
+    "merchant": {
+      "a": 0.605769,
+      "b": 0.480769,
+      "ci95": [
+        0.028343,
+        0.238095
+      ],
+      "difference": 0.125,
+      "receipts": 104
+    },
+    "parse_failed": {
+      "a": 0.018868,
+      "b": 0.009434,
+      "ci95": [
+        -0.018868,
+        0.04717
+      ],
+      "difference": 0.009434,
+      "receipts": 106
+    }
+  },
+  "dimension": "declared",
+  "mcnemar": {
+    "fields.date": {
+      "a_only_correct": 0,
+      "b_only_correct": 0,
+      "chi2_corrected": 0.0,
+      "chi2_p_value": 1.0,
+      "exact_p_value": 1.0,
+      "receipts": 17
+    },
+    "fields.fiscal_number": {
+      "a_only_correct": 7,
+      "b_only_correct": 1,
+      "chi2_corrected": 3.125,
+      "chi2_p_value": 0.0771,
+      "exact_p_value": 0.070312,
+      "receipts": 17
+    },
+    "fields.receipt_number": {
+      "a_only_correct": 6,
+      "b_only_correct": 1,
+      "chi2_corrected": 2.285714,
+      "chi2_p_value": 0.13057,
+      "exact_p_value": 0.125,
+      "receipts": 17
+    },
+    "fields.time": {
+      "a_only_correct": 1,
+      "b_only_correct": 0,
+      "chi2_corrected": 0.0,
+      "chi2_p_value": 1.0,
+      "exact_p_value": 1.0,
+      "receipts": 17
+    },
+    "fields.total": {
+      "a_only_correct": 1,
+      "b_only_correct": 0,
+      "chi2_corrected": 0.0,
+      "chi2_p_value": 1.0,
+      "exact_p_value": 1.0,
+      "receipts": 16
+    },
+    "items_sum_to_total": {
+      "a_only_correct": 52,
+      "b_only_correct": 1,
+      "chi2_corrected": 47.169811,
+      "chi2_p_value": 0.0,
+      "exact_p_value": 0.0,
+      "receipts": 105
+    },
+    "kind": {
+      "a_only_correct": 5,
+      "b_only_correct": 2,
+      "chi2_corrected": 0.571429,
+      "chi2_p_value": 0.449692,
+      "exact_p_value": 0.453125,
+      "receipts": 104
+    },
+    "merchant": {
+      "a_only_correct": 24,
+      "b_only_correct": 11,
+      "chi2_corrected": 4.114286,
+      "chi2_p_value": 0.042522,
+      "exact_p_value": 0.04096,
+      "receipts": 104
+    }
+  },
+  "receipts": 106,
+  "results_version": 4,
+  "seconds_mean": {
+    "a": 19.726038,
+    "b": 37.137698
+  },
+  "task": "ocr"
+}

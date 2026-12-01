@@ -1,0 +1,58 @@
+{
+  "a": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
+  "b": "20261130T233241Z-decisions-jev-1.14-items",
+  "declared": true,
+  "differences": {
+    "accuracy": {
+      "a": 0.903226,
+      "b": 0.87871,
+      "ci95": [
+        -0.016935,
+        0.059155
+      ],
+      "difference": 0.024516
+    },
+    "macro_f1": {
+      "a": 0.506846,
+      "b": 0.574311,
+      "ci95": [
+        -0.144005,
+        0.056788
+      ],
+      "difference": -0.067465
+    },
+    "top3_accuracy": {
+      "a": 0.970323,
+      "b": 0.993548,
+      "ci95": [
+        -0.050481,
+        -0.003793
+      ],
+      "difference": -0.023226
+    },
+    "weighted_f1": {
+      "a": 0.887114,
+      "b": 0.906331,
+      "ci95": [
+        -0.066589,
+        0.016358
+      ],
+      "difference": -0.019218
+    }
+  },
+  "dimension": "declared",
+  "items": 775,
+  "mcnemar": {
+    "top1": {
+      "a_only_correct": 72,
+      "b_only_correct": 53,
+      "chi2_corrected": 2.592,
+      "chi2_p_value": 0.107405,
+      "exact_p_value": 0.107031,
+      "items": 775
+    }
+  },
+  "receipts": 106,
+  "results_version": 4,
+  "task": "item_categories"
+}
