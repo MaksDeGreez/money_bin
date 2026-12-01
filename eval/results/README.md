@@ -48,7 +48,8 @@ allows it; the header fields over every covered receipt with QR fields):
 
 Item-category runs (775 labelled items of 106 receipts each). They were made from the ground-truth
 export after the bag-line correction (`docs/decisions/0022-ground-truth-category-rule-correction.md`:
-72 bag lines moved to Household supplies by a written rule, after the first results had been seen) and
+72 bag lines moved to Household supplies by a written rule, after the first results had been seen; 71
+of them are among the 775 scored items, one is on a receipt left out of every evaluation) and
 replace the six item-category runs of the earlier export, whose files were here before:
 
 | Run id | What it is |
@@ -74,7 +75,9 @@ Reading the tables of this set:
 - The label memory's figures are the `memory` row of `item_categories_by_source` only. Its share
   correct is an upper bound.
 - A cost of `0.0000` for the app's pipeline run means the memory's items cost nothing and the local
-  model reports no cost; the combined run's cost covers only the items the decision model answered.
+  model reports no cost. The combined run's cost is incomplete (`complete: false` in its run file): it
+  counts the decision model's cost on the 350 items the label memory answered only, because an item
+  has a combined cost only when every input reports one; its dollars per 1,000 items come from those.
 - The trained categoriser records no time per item (`n/a`).
 - Every parse failure of a hosted run ended on the answer-token limit, on the first call and on the
   repair pass. A failed receipt counts as wrong on every field. The extra Haiku 5.5 run with 8192
