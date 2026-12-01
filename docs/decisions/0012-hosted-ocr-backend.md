@@ -218,3 +218,23 @@ item names and the app's category list, nothing else; `docs/decisions/0015-item-
   the first call took: it would most likely be paid for and lost. A 504 is still retried by the job,
   which sends the photos again. A halt (above) is not shown by `/health`; the log shows it, and every
   `/ocr` answers 424 until the service is restarted.
+
+## Addendum (2026-12-01): the default answer limit becomes 8192 tokens
+
+A setting change, not a new decision. `OPENROUTER_MAX_TOKENS` was 3072 by default, the local backend's
+value (`MLX_OCR_MAX_TOKENS`, which stays 3072). In the evaluation of 1 December 2026 every parse failure
+of a hosted OCR run ended on that limit, on the first call and again on the repair pass (the hosted
+Claude Haiku 5.5 run: 14 of 147 receipts). The repair pass asks under the same limit, so an answer cut at
+the limit is cut again: the receipt fails and both calls are paid.
+
+A declared extra run of the same model on the same 147 receipts, with only the limit raised to 8192, had
+no parse failure and needed no repair pass (147 of 147 read; 31 answers were longer than 3072 tokens). It
+was no slower (median 8.6 s per receipt against 8.9 s, 90th percentile 17.2 s against 26.5 s) and cost no
+more ($1.70 against $2.00 per 1,000 receipts, since no repair calls were paid). The default is therefore
+8192. The main evaluation results stay those of the 3072 run; the 8192 run is reported beside them.
+
+Nothing else changes: the prompt, the parsing, the repair pass and `OPENROUTER_TIMEOUT` (100 seconds, still
+under the Rails client's 120-second OCR timeout) stay as they were. What follows from the setting: a batch
+estimate's maximum (`cost_usd_max`, every answer at the limit) grows with it, the batch requests carry the
+new limit, and the hosted item categoriser's own cap (64 plus 32 tokens per item, at most this setting)
+binds only above 254 items instead of 94.

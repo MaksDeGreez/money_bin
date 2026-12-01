@@ -246,7 +246,7 @@ def test_the_request_for_one_image() -> None:
     }
     assert body["model"] == MODEL
     assert body["temperature"] == 0
-    assert body["max_tokens"] == 3072
+    assert body["max_tokens"] == 8192
     assert body["stream"] is False
     system, user = body["messages"]
     expected = build_messages(1)

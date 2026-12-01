@@ -113,7 +113,7 @@ model (`python -m evaluation.item_sanity`, below).
 | `OPENROUTER_API_KEY`           | none                                        | an OpenRouter API key       | The `openrouter` backend's key. A secret: keep it in the git-ignored `.env`. Without it the service starts and `/ocr` answers 501 `openrouter_key_missing` (`openrouter_key_invalid` for a key with spaces or control characters). |
 | `OPENROUTER_OCR_MODEL`         | none                                        | a model id from openrouter.ai/models | The `openrouter` backend's model. No default: without it the service does not start. |
 | `OPENROUTER_TIMEOUT`           | `100`                                       | seconds, 10 to 600          | A hard deadline for one receipt: reading the endpoint list when it is due, the call and the repair call together, connecting and uploading included; an answer still arriving at the deadline is abandoned. A call is not started with less than 10 seconds left, a repair call not with less than the first call took. Keep it under the Rails client's `ML_SERVICE_OCR_TIMEOUT` (120), so the client does not retry (and pay again) while a call is still running. |
-| `OPENROUTER_MAX_TOKENS`        | `3072`                                      | a whole number above 0      | The most tokens the model may write for one answer, as `MLX_OCR_MAX_TOKENS`. |
+| `OPENROUTER_MAX_TOKENS`        | `8192`                                      | a whole number above 0      | The most tokens the model may write for one answer, as `MLX_OCR_MAX_TOKENS`. Higher than the local default: in the evaluation of 2026-12-01 every hosted parse failure was an answer cut at 3072, on the first call and again on the repair pass (see `docs/decisions/0012-hosted-ocr-backend.md`). |
 | `OPENROUTER_OCR_IMAGE_MAX_SIDE` | `2048`                                     | 256 to 4096                 | As `MLX_OCR_IMAGE_MAX_SIDE`, for the photos sent to the hosted model. |
 | `OPENROUTER_STRUCTURED_OUTPUT` | `true`                                      | `true`, `false`             | Ask for the answer's JSON schema when the endpoints support it (see "The openrouter backend"). |
 | `OPENROUTER_BATCH_ALLOW_RETENTION` | `false`                                 | `true`, `false`             | Allow batch mode, which is not zero-retention (see "Batch mode"). Off: every batch endpoint answers 501. |
@@ -565,6 +565,11 @@ not charged. Each call records its
 latency, tokens, cost, the provider that served it, the model it ran
 (`model`) and whether structured output was used; the evaluation scripts sum
 them (below).
+
+An answer cut at `OPENROUTER_MAX_TOKENS` does not parse, and its repair pass
+(asked under the same limit) is cut the same way: the receipt fails and is paid
+twice. That is why the default is 8192 rather than the local backend's 3072;
+the limit caps what may be written, and only the tokens written are charged.
 
 ## Batch mode
 

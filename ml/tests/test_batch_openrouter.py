@@ -810,7 +810,7 @@ def test_the_estimate_is_exact_decimal_arithmetic() -> None:
     assert estimate.cost_usd == prompt_tokens * Decimal("0.0000006") + 3 * 1200 * Decimal(
         "0.0000025"
     )
-    assert estimate.cost_usd_max == prompt_tokens * Decimal("0.0000006") + 3 * 3072 * Decimal(
+    assert estimate.cost_usd_max == prompt_tokens * Decimal("0.0000006") + 3 * 8192 * Decimal(
         "0.0000025"
     )
     assert estimate.cost_usd < estimate.cost_usd_max
