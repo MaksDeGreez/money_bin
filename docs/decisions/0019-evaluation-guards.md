@@ -183,3 +183,11 @@ The new counts move the result files' structure to `RESULTS_VERSION` 4.
 - The adjustment lines' removal from the ground truth and the new document version are the app's
   work (a separate change); the harness reads both forms, so it does not depend on the order in which
   the two changes land.
+
+## Note (2026-12-01): the hosted runs' answer limit
+
+The OCR prompt and post-processing stayed frozen, but one run setting fixed before the first full run
+was changed after its results had been seen: the answer limit of the hosted OCR runs, from 3072 to
+8192 tokens. The 3072 cap cut answers so that they could not be parsed; nothing the model reads and
+no scoring rule changed. Both sets of runs are published side by side. The reasons and the threat to
+validity: `docs/decisions/0023-ocr-answer-limit-main-results.md`.

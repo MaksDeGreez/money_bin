@@ -28,23 +28,51 @@ harness". The reasons: `docs/decisions/0014-evaluation-harness.md` and
 
 ## The runs of 1 December 2026
 
-The first full evaluation: prompt version `a30f0e6af7a2`, image side 2048, 3072 answer tokens, no setting
-changed after a score was seen, except in the one extra run declared below. The run files do not yet say which receipts a run covered or which
+The first full evaluation: prompt version `a30f0e6af7a2`, image side 2048, the same receipts,
+post-processing and scoring for every OCR run. The run files do not yet say which receipts a run covered or which
 options an item-category run had, so they are listed here. The eleven runs dated 18 November are the
 pilot runs over 20 receipts with a tax-service QR code.
 
+**The main OCR results are the hosted runs with 8192 answer tokens**
+(`docs/decisions/0023-ocr-answer-limit-main-results.md`). The first runs were made with 3072 answer
+tokens, a limit fixed before the runs; every parse failure of those hosted runs ended on it, on the first
+call and on the repair pass (Haiku 5.5: 14 of 147 receipts), so the limit cut answers before they were
+finished. It was a configuration error in the run settings: it does not change what a model reads or how
+an answer is scored. Each hosted model was run again on the same receipts with only the limit changed.
+A paired difference between the two limits is not the cap's effect alone: a hosted model does not give
+the same answer twice with equal settings, so it mixes the answers the cap had cut with run-to-run
+variation, and another run with the same settings would move the figures too.
+The first runs stay here as "first run (3072-token cap)", with the paired differences between the two
+limits in `ocr_comparisons`. The decision was taken after the first results had been seen, which the
+decision record names as a threat to validity. The two runs of one model differ in `run.max_tokens` of
+their run files.
+
 OCR runs (item, merchant and kind figures only where a ground-truth record exists and the pre-fill rule
-allows it; the header fields over every covered receipt with QR fields):
+allows it; the header fields over every covered receipt with QR fields).
+
+Main results:
 
 | Run id | What it is | Receipts |
 | --- | --- | --- |
-| `20261201T111623Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos (the main run) | 147: the 106 with ground truth and 41 others with complete QR fields |
-| `20261201T141916Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos, 8192 answer tokens: an extra run declared after the failure analysis (every parse failure of the main run ended on the 3072 limit). It is reported beside the main run, never instead of it | the same 147 |
-| `20261201T114400Z-openrouter-claude-haiku-5.5` | Haiku 5.5, cropped photos | the same 147 |
-| `20261201T111623Z-openrouter-gpt-6-luna` | gpt-6-luna, full photos | the same 147 |
-| `20261201T120927Z-openrouter-claude-sonnet-5.5` | Sonnet 5.5, full photos | 65: every receipt with QR fields and the ground-truth receipts it did not pre-fill (items scored on 13) |
-| `20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 1 | the 106 with ground truth |
-| `20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 2 | the 41 others with complete QR fields (no item ground truth) |
+| `20261201T141916Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos, 8192 answer tokens | 147: the 106 with ground truth and 41 others with complete QR fields |
+| `20261201T155749Z-openrouter-claude-haiku-5.5` | Haiku 5.5, cropped photos, 8192 answer tokens | the same 147 |
+| `20261201T155749Z-openrouter-gpt-6-luna` | gpt-6-luna, full photos, 8192 answer tokens | the same 147 |
+| `20261201T170836Z-openrouter-claude-sonnet-5.5` | Sonnet 5.5, full photos, 8192 answer tokens | 65: every receipt with QR fields and the ground-truth receipts it did not pre-fill (items scored on 13) |
+| `20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 1, **3072 answer tokens** (the local backend's limit; not run again) | the 106 with ground truth |
+| `20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 2, **3072 answer tokens** | the 41 others with complete QR fields (no item ground truth) |
+
+First run (3072-token cap), kept for the record:
+
+| Run id | What it is | Receipts |
+| --- | --- | --- |
+| `20261201T111623Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos, 3072 answer tokens (14 of 147 receipts lost to the cap: both calls cut; 26 first answers cut) | the same 147 |
+| `20261201T114400Z-openrouter-claude-haiku-5.5` | Haiku 5.5, cropped photos, 3072 answer tokens (14 of 147 receipts lost to the cap; 23 first answers cut) | the same 147 |
+| `20261201T111623Z-openrouter-gpt-6-luna` | gpt-6-luna, full photos, 3072 answer tokens (4 of 147 receipts lost to the cap; 13 first answers cut) | the same 147 |
+| `20261201T120927Z-openrouter-claude-sonnet-5.5` | Sonnet 5.5, full photos, 3072 answer tokens (1 of 65 receipts lost to the cap; 2 first answers cut) | the same 65 |
+
+Each of the two local runs has one receipt whose answer ended on the local limit (on the first call and
+on the repair pass); the other local answers are far below it, so these two look like runaway
+answers that a higher limit may not save.
 
 Item-category runs (775 labelled items of 106 receipts each). They were made from the ground-truth
 export after the bag-line correction (`docs/decisions/0022-ground-truth-category-rule-correction.md`:
@@ -79,10 +107,14 @@ Reading the tables of this set:
   counts the decision model's cost on the 350 items the label memory answered only, because an item
   has a combined cost only when every input reports one; its dollars per 1,000 items come from those.
 - The trained categoriser records no time per item (`n/a`).
-- Every parse failure of a hosted run ended on the answer-token limit, on the first call and on the
-  repair pass. A failed receipt counts as wrong on every field. The extra Haiku 5.5 run with 8192
-  answer tokens had no parse failure; the two Haiku runs on full photos differ in `run.max_tokens`
-  of their run files (3072 and 8192).
+- No hosted run with 8192 answer tokens has a parse failure. One answer of the Haiku 5.5 run on
+  cropped photos reached 8192 tokens on the first call and was read on the repair pass; no other
+  answer reached the limit. In the first runs every parse failure ended on the 3072 limit, and a failed
+  receipt counts as wrong on every field.
+- A run's answer limit is `run.max_tokens` in its run file; the tables do not show it, so the two
+  runs of one hosted model are told apart by their ids as listed above.
+- The main hosted runs (8192) and the local runs (3072) differ in the answer limit as well as in the
+  model; their comparisons are declared and are in `local_vs_hosted` and `ocr_comparisons`.
 - The ground truth of the categories was reviewed by a person who could see the stored category; every
   run except the flat decision-model run and the trained one is scored on labels chosen with the local
   categoriser's suggestions on screen.

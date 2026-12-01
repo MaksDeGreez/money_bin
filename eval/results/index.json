@@ -401,6 +401,38 @@
       "task": "ocr"
     },
     {
+      "a": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T141916Z-openrouter-claude-haiku-5.5__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T141916Z-openrouter-claude-haiku-5.5__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T155749Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T141916Z-openrouter-claude-haiku-5.5__vs__20261201T155749Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T141916Z-openrouter-claude-haiku-5.5__vs__20261201T170836Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
       "a": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
       "b": "20261201T144942Z-decisions-jev-1.14-items",
       "declared": true,
@@ -463,6 +495,78 @@
       "dimension": "declared",
       "file": "comparisons/20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T144942Z-decisions-jev-1.14-items.json",
       "task": "item_categories"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T114400Z-openrouter-claude-haiku-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-claude-haiku-5.5__vs__20261201T114400Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-claude-haiku-5.5__vs__20261201T141916Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-gpt-6-luna",
+      "b": "20261201T111623Z-openrouter-gpt-6-luna",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-gpt-6-luna__vs__20261201T111623Z-openrouter-gpt-6-luna.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-gpt-6-luna",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-gpt-6-luna__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-gpt-6-luna",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-gpt-6-luna__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T155749Z-openrouter-gpt-6-luna",
+      "b": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T155749Z-openrouter-gpt-6-luna__vs__20261201T170836Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "b": "20261201T120927Z-openrouter-claude-sonnet-5.5",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T170836Z-openrouter-claude-sonnet-5.5__vs__20261201T120927Z-openrouter-claude-sonnet-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "b": "20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T170836Z-openrouter-claude-sonnet-5.5__vs__20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "b": "20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T170836Z-openrouter-claude-sonnet-5.5__vs__20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit.json",
+      "task": "ocr"
     }
   ],
   "inputs": {
@@ -736,6 +840,36 @@
       "prompt_version": "83c962ceb1fc",
       "run_id": "20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items",
       "task": "item_categories"
+    },
+    {
+      "backend": "openrouter",
+      "crops": true,
+      "file": "runs/20261201T155749Z-openrouter-claude-haiku-5.5.json",
+      "model_name": "anthropic/claude-haiku-5.5",
+      "model_version": "anthropic/claude-haiku-5.5-20261007",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T155749Z-openrouter-claude-haiku-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T155749Z-openrouter-gpt-6-luna.json",
+      "model_name": "openai/gpt-6-luna",
+      "model_version": "openai/gpt-6-luna-20260922",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T155749Z-openrouter-gpt-6-luna",
+      "task": "ocr"
+    },
+    {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T170836Z-openrouter-claude-sonnet-5.5.json",
+      "model_name": "anthropic/claude-sonnet-5.5",
+      "model_version": "anthropic/claude-sonnet-5.5-20260928",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T170836Z-openrouter-claude-sonnet-5.5",
+      "task": "ocr"
     }
   ]
 }

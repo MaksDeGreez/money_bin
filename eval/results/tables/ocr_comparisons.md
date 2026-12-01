@@ -52,5 +52,18 @@
 | declared | 20261201T120927Z-openrouter-claude-sonnet-5.5 | 20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit | 24 | 6.2 [0.0, 21.4] | 0.0 [0.0, 0.0] | 35.3 [14.3, 58.8] | 60.4 [35.5, 84.0] | 0.0 [0.0, 0.0] | 1.000 |
 | declared | 20261201T120927Z-openrouter-claude-sonnet-5.5 | 20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit | 41 | 0.0 [0.0, 0.0] | 19.5 [7.3, 31.7] | 26.8 [14.6, 39.0] | n/a | 0.0 [0.0, 0.0] | 1.000 |
 | declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T111623Z-openrouter-claude-haiku-5.5 | 147 | 8.8 [1.8, 16.1] | 5.2 [-1.9, 12.8] | 5.2 [-3.8, 13.6] | 9.7 [4.2, 15.9] | -9.5 [-14.3, -5.4] | 0.062 |
+| declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit | 106 | 6.2 [0.0, 22.7] | 0.0 [0.0, 0.0] | 35.3 [13.3, 58.3] | 57.9 [48.9, 66.2] | -0.9 [-2.8, 0.0] | 1.000 |
+| declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit | 41 | 2.4 [0.0, 7.3] | 19.5 [7.3, 34.1] | 24.4 [9.8, 39.0] | n/a | -2.4 [-7.3, 0.0] | 1.000 |
+| declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T155749Z-openrouter-gpt-6-luna | 147 | 5.3 [0.0, 12.2] | 8.6 [1.8, 16.4] | 8.6 [2.1, 16.4] | 6.6 [2.8, 12.2] | 0.0 [0.0, 0.0] | 0.250 |
+| declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T170836Z-openrouter-claude-sonnet-5.5 | 65 | 0.0 [0.0, 0.0] | -1.7 [-5.5, 0.0] | -1.7 [-5.5, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 1.000 |
+| declared | 20261201T155749Z-openrouter-claude-haiku-5.5 | 20261201T114400Z-openrouter-claude-haiku-5.5 | 147 | 5.3 [0.0, 11.9] | 3.4 [0.0, 8.9] | 0.0 [-6.8, 6.9] | 14.4 [6.6, 22.9] | -9.5 [-14.3, -5.4] | 0.250 |
+| declared | 20261201T155749Z-openrouter-claude-haiku-5.5 | 20261201T141916Z-openrouter-claude-haiku-5.5 | 147 | -5.3 [-11.3, 0.0] | -5.2 [-13.0, 1.7] | -6.9 [-13.8, -1.6] | -0.9 [-2.2, 0.1] | 0.0 [0.0, 0.0] | 0.250 |
+| declared | 20261201T155749Z-openrouter-gpt-6-luna | 20261201T111623Z-openrouter-gpt-6-luna | 147 | 0.0 [-7.4, 7.0] | 1.7 [-3.7, 7.5] | 5.2 [0.0, 11.8] | 2.4 [-1.3, 7.0] | -2.7 [-5.4, -0.7] | 1.000 |
+| declared | 20261201T155749Z-openrouter-gpt-6-luna | 20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit | 106 | 6.2 [0.0, 21.4] | 0.0 [0.0, 0.0] | 29.4 [0.0, 57.1] | 51.5 [41.0, 61.5] | -0.9 [-2.8, 0.0] | 1.000 |
+| declared | 20261201T155749Z-openrouter-gpt-6-luna | 20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit | 41 | -4.9 [-12.2, 0.0] | 7.3 [-4.9, 19.5] | 14.6 [0.0, 29.3] | n/a | -2.4 [-7.3, 0.0] | 0.500 |
+| declared | 20261201T155749Z-openrouter-gpt-6-luna | 20261201T170836Z-openrouter-claude-sonnet-5.5 | 65 | -5.3 [-12.3, 0.0] | -10.3 [-18.8, -3.4] | -10.3 [-19.0, -3.4] | -6.9 [-18.9, 9.1] | 0.0 [0.0, 0.0] | 0.250 |
+| declared | 20261201T170836Z-openrouter-claude-sonnet-5.5 | 20261201T120927Z-openrouter-claude-sonnet-5.5 | 65 | 1.8 [0.0, 6.4] | 1.7 [0.0, 6.4] | 0.0 [0.0, 0.0] | 1.0 [0.0, 3.8] | -1.5 [-6.2, 0.0] | 1.000 |
+| declared | 20261201T170836Z-openrouter-claude-sonnet-5.5 | 20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit | 24 | 6.2 [0.0, 20.0] | 0.0 [0.0, 0.0] | 35.3 [13.3, 58.8] | 61.5 [36.2, 87.0] | 0.0 [0.0, 0.0] | 1.000 |
+| declared | 20261201T170836Z-openrouter-claude-sonnet-5.5 | 20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit | 41 | 2.4 [0.0, 7.3] | 22.0 [9.8, 34.1] | 26.8 [14.6, 41.5] | n/a | -2.4 [-7.3, 0.0] | 1.000 |
 
 Run A minus run B, in percentage points, on the receipts both runs cover, with a paired 95% bootstrap interval; p = McNemar's exact test on per-receipt correctness of the total.
