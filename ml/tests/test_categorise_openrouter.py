@@ -322,3 +322,18 @@ def test_through_the_api_the_merchant_never_leaves() -> None:
     assert answer["calibrated"] is False
     for post in transport.posts:
         assert MERCHANT not in json.dumps(post["body"], ensure_ascii=False)
+
+
+@pytest.mark.parametrize(("setting", "expected"), [(100, 100), (1000, 64 + 32 * len(TEXTS))])
+def test_the_answer_limit_is_the_smaller_of_the_setting_and_the_per_item_cap(
+    setting: int, expected: int
+) -> None:
+    text = answer_text("groceries/groceries", "health/health-pharmacy")
+    categoriser, transport = make(
+        chat(text, logprobs=token_logprobs(text)), openrouter_max_tokens=setting
+    )
+
+    categoriser.categorise(request())
+
+    (post,) = transport.posts
+    assert post["body"]["max_tokens"] == min(setting, 64 + 32 * len(TEXTS)) == expected

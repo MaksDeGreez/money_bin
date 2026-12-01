@@ -113,7 +113,7 @@ model (`python -m evaluation.item_sanity`, below).
 | `OPENROUTER_API_KEY`           | none                                        | an OpenRouter API key       | The `openrouter` backend's key. A secret: keep it in the git-ignored `.env`. Without it the service starts and `/ocr` answers 501 `openrouter_key_missing` (`openrouter_key_invalid` for a key with spaces or control characters). |
 | `OPENROUTER_OCR_MODEL`         | none                                        | a model id from openrouter.ai/models | The `openrouter` backend's model. No default: without it the service does not start. |
 | `OPENROUTER_TIMEOUT`           | `100`                                       | seconds, 10 to 600          | A hard deadline for one receipt: reading the endpoint list when it is due, the call and the repair call together, connecting and uploading included; an answer still arriving at the deadline is abandoned. A call is not started with less than 10 seconds left, a repair call not with less than the first call took. Keep it under the Rails client's `ML_SERVICE_OCR_TIMEOUT` (120), so the client does not retry (and pay again) while a call is still running. |
-| `OPENROUTER_MAX_TOKENS`        | `8192`                                      | a whole number above 0      | The most tokens the model may write for one answer, as `MLX_OCR_MAX_TOKENS`. Higher than the local default: in the evaluation of 2026-12-01 every hosted parse failure was an answer cut at 3072, on the first call and again on the repair pass (see `docs/decisions/0012-hosted-ocr-backend.md`). |
+| `OPENROUTER_MAX_TOKENS`        | `8192`                                      | a whole number above 0      | The most tokens the model may write for one answer, as `MLX_OCR_MAX_TOKENS`. Higher than the local default: in the evaluation of 2026-12-01 every hosted parse failure was an answer cut at 3072, on the first call and again on the repair pass (see `docs/decisions/0012-hosted-ocr-backend.md`). Set it lower for a model whose zero-retention endpoints cap answers below 8192: the code does not read that cap. The hosted item categoriser takes the smaller of this and 64 + 32 tokens per item (at most 6464 for 200 items). |
 | `OPENROUTER_OCR_IMAGE_MAX_SIDE` | `2048`                                     | 256 to 4096                 | As `MLX_OCR_IMAGE_MAX_SIDE`, for the photos sent to the hosted model. |
 | `OPENROUTER_STRUCTURED_OUTPUT` | `true`                                      | `true`, `false`             | Ask for the answer's JSON schema when the endpoints support it (see "The openrouter backend"). |
 | `OPENROUTER_BATCH_ALLOW_RETENTION` | `false`                                 | `true`, `false`             | Allow batch mode, which is not zero-retention (see "Batch mode"). Off: every batch endpoint answers 501. |
@@ -570,6 +570,14 @@ An answer cut at `OPENROUTER_MAX_TOKENS` does not parse, and its repair pass
 (asked under the same limit) is cut the same way: the receipt fails and is paid
 twice. That is why the default is 8192 rather than the local backend's 3072;
 the limit caps what may be written, and only the tokens written are charged.
+The higher limit lets the deadline come first instead: a model writing slower
+than about 90 tokens a second on a very long or runaway answer reaches
+`OPENROUTER_TIMEOUT` (100 s) before 8192 tokens, which ends as a 504 that the
+Rails job retries (up to 5 attempts, each paid and each holding the single OCR
+worker for up to 100 s), where a cut answer used to end as one 422 after at
+most two calls. The measured Claude Haiku 5.5 run (median 8.6 s, 90th
+percentile 17.2 s) shows it does not happen for that model; other models are
+unmeasured.
 
 ## Batch mode
 
@@ -1698,7 +1706,9 @@ headline metrics on the items both runs scored with the same label, and McNemar'
 top-1 correctness. Comparisons are declared (`--compare`, a comparisons file) or automatic: same
 task, prompt version, image size and token limit, differing in exactly one of the model
 (`model`), the crops (`crops`, A = the cropped run) or the backend (`backend`, crops equal, A = the
-backend whose name sorts first).
+backend whose name sorts first). A hosted `ocr_run` at the default
+`OPENROUTER_MAX_TOKENS` (8192) therefore pairs neither with a local run (3072)
+nor with a hosted run made at 3072: pass `--max-tokens 3072` or declare the comparison.
 
 ### Outputs
 

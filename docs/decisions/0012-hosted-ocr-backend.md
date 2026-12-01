@@ -237,4 +237,21 @@ Nothing else changes: the prompt, the parsing, the repair pass and `OPENROUTER_T
 under the Rails client's 120-second OCR timeout) stay as they were. What follows from the setting: a batch
 estimate's maximum (`cost_usd_max`, every answer at the limit) grows with it, the batch requests carry the
 new limit, and the hosted item categoriser's own cap (64 plus 32 tokens per item, at most this setting)
-binds only above 254 items instead of 94.
+now always applies, since a request holds at most 200 items (`MAX_TEXTS`): at most 6464 tokens, where
+before a request with more than 94 items was held at 3072.
+
+Three consequences reach beyond the measured model:
+
+- The deadline can now come before the limit. Writing 8192 tokens within `OPENROUTER_TIMEOUT` (100 s,
+  less connecting, uploading and reading the photos) needs roughly 90 tokens a second; a slower model on a
+  very long or runaway answer hits the deadline first. That ends as a 504 `openrouter_timeout`, which
+  `ReceiptOcrJob` treats as transient and retries (5 attempts in all, each paid and each holding the single
+  OCR worker for up to the 100 s), where a cut answer used to end as one 422 `ocr_parse_failed` after at
+  most two calls. The measured run (Claude Haiku 5.5: median 8.6 s, 90th percentile 17.2 s per receipt)
+  shows it does not happen for that model; it says nothing for another `OPENROUTER_OCR_MODEL`.
+- Evaluation: the harness pairs runs automatically only when their token limits are equal
+  (`ml/evaluation/comparisons.py`), so an `ocr_run` of a hosted model at the new default no longer pairs
+  with a local run (3072) or an earlier hosted run made at 3072. For a like-for-like comparison pass
+  `--max-tokens 3072`, or declare the comparison (`--compare`, a comparisons file).
+- The code does not read an endpoint's own output cap: a model whose zero-retention endpoints cap answers
+  below 8192 needs `OPENROUTER_MAX_TOKENS` set to that cap or lower.
