@@ -85,7 +85,7 @@ class Receipts::RecategoriseBagLinesTest < ActiveSupport::TestCase
     assert_equal other_items, @receipt.items.where.not(id: item.id).map(&:attributes)
 
     @receipt.reload
-    assert_operator @receipt.lock_version, :>, version, "an open review form goes stale"
+    assert_equal version + 1, @receipt.lock_version, "an open review form goes stale"
     assert_equal receipt_before.except("lock_version", "updated_at"), @receipt.attributes.except("lock_version", "updated_at")
 
     record.reload
@@ -164,6 +164,54 @@ class Receipts::RecategoriseBagLinesTest < ActiveSupport::TestCase
       assert_includes report_text, "receipt copy skipped (#{reason})"
       assert_includes @output.string, "#{reason} 1 (#{@receipt.id})"
     end
+  end
+
+  test "an extracted receipt without a manual record gets its own copy corrected, and the summary counts it" do
+    item = add_item
+    version = @receipt.reload.lock_version
+
+    report = run_task
+    assert_equal [ 0, 1, 1 ], [ report[:records], report[:copies], report.changed ]
+    assert_equal [ @receipt.id ], report.ids[:without_record]
+    assert_equal categories(:household_supplies), item.reload.category
+    assert_equal version + 1, @receipt.reload.lock_version
+    summary = "1 receipt copies changed (#{@receipt.id}), of which 1 receipt(s) without a manual record (#{@receipt.id})"
+    assert_includes @output.string, summary
+    assert_includes report_text, summary
+    assert_includes report_text, "receipt #{@receipt.id}: receipt copy (the receipt has no manual record): "
+  end
+
+  test "a receipt that would not be valid keeps its own copy exactly as it was; its ground truth is corrected" do
+    item = add_item
+    add_record
+    receipt_before = @receipt.reload.attributes
+    items_before = @receipt.items.map(&:attributes)
+    target_id = @receipt.id
+    original_lock = Receipt.method(:lock)
+    invalid_lock = lambda do |*args|
+      original_lock.call(*args).tap do |relation|
+        relation.define_singleton_method(:find) do |id|
+          super(id).tap do |receipt|
+            next unless receipt.id == target_id
+
+            receipt.define_singleton_method(:valid?) do |*|
+              errors.add(:base, "invented failure")
+              false
+            end
+          end
+        end
+      end
+    end
+
+    report = with_singleton_method(Receipt, :lock, invalid_lock) { run_task }
+    assert_equal [ 1, 0, 1 ], [ report[:records], report[:copies], report[:left] ]
+    assert_equal [ @receipt.id ], report.skipped["not valid"]
+    assert_equal receipt_before, @receipt.reload.attributes
+    assert_equal items_before, @receipt.items.reload.map(&:attributes)
+    assert_equal categories(:groceries), item.reload.category
+    assert_equal TARGET, manual.document["items"][2]["category_slug"]
+    assert_includes report_text, "receipt copy skipped (not valid)"
+    assert_includes @output.string, "not valid 1 (#{@receipt.id})"
   end
 
   test "a booked receipt's items are found and kept even when it has no ground truth" do

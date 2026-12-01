@@ -8,8 +8,10 @@ module Receipts
   #
   # A bag line is an item whose name's first word, compared on its letters only, in lower case and with Latin
   # look-alike letters read as the Cyrillic ones (as ItemName.key does), begins with "пакет": "Пакет", "Пакети",
-  # "ПАКЕТ майка", "Пакет-майка". A name with "пакет" further on ("Пластівці ... пакет": food sold in a pack) is a
-  # near miss: listed in the report, never changed.
+  # "ПАКЕТ майка", "Пакет-майка". A name with "пакет" further on is a near miss: listed in the report, never
+  # changed. The rule is about the first word only, so it misses a bag named otherwise ("Еко-пакет", "П/е пакет",
+  # a name that starts with a code) and matches a first word that is not a bag ("Пакетований чай"): whoever runs
+  # it reads every changed line and every near miss in the dry run's report before the real run.
   #
   # For every receipt with a bag line in its items or in its manual record, one database transaction (a savepoint
   # inside the dry run's), taking the locks in the review form's order (the receipt row, then its manual record)
@@ -23,7 +25,8 @@ module Receipts
   #   `accepted_by_user`), saved through the receipt so its `lock_version` moves and an open review form goes
   #   stale instead of writing the old category back. It is skipped (the record still corrected) when the receipt
   #   is booked, not `extracted`, or has OCR queued, running or held in a batch, as the adjustment conversion
-  #   does; and when the receipt would not be valid.
+  #   does; and when the receipt would not be valid. A skipped copy keeps the old category, so it differs from
+  #   its record. A receipt without a manual record has its copy corrected too; the summary counts those apart.
   # - A line already under the target is already right; a line with no category is left as it is (a category
   #   is a person's choice, and this task only moves one already made).
   # - A `dps_xml` record carries no categories and is never touched; transactions, payees, OCR and QR columns,
@@ -51,7 +54,7 @@ module Receipts
 
     # What one receipt's transaction did, counted only once it has returned.
     Result = Data.define(:record_lines, :receipt_lines, :right, :uncategorised, :changed, :left, :record_changed,
-      :receipt_changed, :skip)
+      :receipt_changed, :without_record, :skip)
 
     Report = Struct.new(:dry_run, :counts, :changed_from, :skipped, :ids, :near_misses, :path) do
       def add(id, result)
@@ -69,6 +72,7 @@ module Receipts
         if result.receipt_changed
           counts[:copies] += 1
           ids[:copies] << id
+          ids[:without_record] << id if result.without_record
         end
         skipped[result.skip] << id if result.skip
       end
@@ -92,7 +96,8 @@ module Receipts
           "#{counts[:left]} left in skipped receipt copies, #{counts[:uncategorised]} without a category (left as they are)"
         by_slug = "Changed by the old category: #{changed_from.any? ? changed_from.sort.map { |slug, n| "#{slug} #{n}" }.join(', ') : 'none'}"
         copies = "#{counts[:records]} ground-truth records changed#{list(ids[:records])}, " \
-          "#{counts[:copies]} receipt copies changed#{list(ids[:copies])}"
+          "#{counts[:copies]} receipt copies changed#{list(ids[:copies])}, " \
+          "of which #{ids[:without_record].size} receipt(s) without a manual record#{list(ids[:without_record])}"
         skips = "Receipt copies skipped: " + SKIP_REASONS.map { |reason| "#{reason} #{skipped[reason].size}#{list(skipped[reason])}" }.join(", ")
         problems = %i[refused failed].map { |outcome| "#{outcome} #{ids[outcome].size}#{list(ids[outcome])}" }.join(", ")
         misses = "Near misses (the bag word later in the name, never changed): #{near_misses.size}#{list(near_misses.keys)}"
@@ -276,13 +281,13 @@ module Receipts
           left += wrong.size
           notes << "receipt copy skipped (#{skip}), #{wrong.size} bag line(s) left as they are"
         elsif wrong.any?
-          notes << "receipt copy: #{descriptions.join(', ')}"
+          notes << "receipt copy#{' (the receipt has no manual record)' if record.nil?}: #{descriptions.join(', ')}"
           changed.concat(old_slugs)
         end
         notes << "nothing to change" if notes.empty?
 
         result = Result.new(record_lines:, receipt_lines:, right:, uncategorised:, changed:, left:, record_changed:,
-          receipt_changed: wrong.any? && skip.nil?, skip:)
+          receipt_changed: wrong.any? && skip.nil?, without_record: record.nil?, skip:)
         [ result, notes.join("; ") ]
       end
 
