@@ -1,0 +1,58 @@
+{
+  "a": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+  "b": "20261201T144942Z-decisions-jev-1.14-items",
+  "declared": true,
+  "differences": {
+    "accuracy": {
+      "a": 0.892903,
+      "b": 0.92129,
+      "ci95": [
+        -0.050372,
+        -0.005161
+      ],
+      "difference": -0.028387
+    },
+    "macro_f1": {
+      "a": 0.619133,
+      "b": 0.610264,
+      "ci95": [
+        -0.116828,
+        0.098278
+      ],
+      "difference": 0.008869
+    },
+    "top3_accuracy": {
+      "a": 0.972903,
+      "b": 0.990968,
+      "ci95": [
+        -0.038911,
+        -0.002554
+      ],
+      "difference": -0.018065
+    },
+    "weighted_f1": {
+      "a": 0.89902,
+      "b": 0.930555,
+      "ci95": [
+        -0.053633,
+        -0.008032
+      ],
+      "difference": -0.031535
+    }
+  },
+  "dimension": "declared",
+  "items": 775,
+  "mcnemar": {
+    "top1": {
+      "a_only_correct": 37,
+      "b_only_correct": 59,
+      "chi2_corrected": 4.59375,
+      "chi2_p_value": 0.032089,
+      "exact_p_value": 0.031548,
+      "items": 775
+    }
+  },
+  "receipts": 106,
+  "results_version": 4,
+  "task": "item_categories"
+}

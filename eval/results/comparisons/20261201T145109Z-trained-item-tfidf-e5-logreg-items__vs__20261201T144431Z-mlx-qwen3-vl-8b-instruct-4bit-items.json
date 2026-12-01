@@ -1,0 +1,58 @@
+{
+  "a": "20261201T145109Z-trained-item-tfidf-e5-logreg-items",
+  "b": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+  "declared": true,
+  "differences": {
+    "accuracy": {
+      "a": 0.910968,
+      "b": 0.892903,
+      "ci95": [
+        -0.022398,
+        0.05428
+      ],
+      "difference": 0.018065
+    },
+    "macro_f1": {
+      "a": 0.559516,
+      "b": 0.619133,
+      "ci95": [
+        -0.115753,
+        0.078699
+      ],
+      "difference": -0.059618
+    },
+    "top3_accuracy": {
+      "a": 0.970323,
+      "b": 0.972903,
+      "ci95": [
+        -0.026998,
+        0.017351
+      ],
+      "difference": -0.002581
+    },
+    "weighted_f1": {
+      "a": 0.898271,
+      "b": 0.89902,
+      "ci95": [
+        -0.045916,
+        0.039454
+      ],
+      "difference": -0.000748
+    }
+  },
+  "dimension": "declared",
+  "items": 775,
+  "mcnemar": {
+    "top1": {
+      "a_only_correct": 66,
+      "b_only_correct": 52,
+      "chi2_corrected": 1.432203,
+      "chi2_p_value": 0.231405,
+      "exact_p_value": 0.231266,
+      "items": 775
+    }
+  },
+  "receipts": 106,
+  "results_version": 4,
+  "task": "item_categories"
+}

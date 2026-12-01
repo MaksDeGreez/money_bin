@@ -369,54 +369,6 @@
       "task": "ocr"
     },
     {
-      "a": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "b": "20261130T233241Z-decisions-jev-1.14-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
-      "task": "item_categories"
-    },
-    {
-      "a": "20261201T112115Z-decisions-jev-1.14-items",
-      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T112115Z-decisions-jev-1.14-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
-      "task": "item_categories"
-    },
-    {
-      "a": "20261201T112156Z-combined-learned-items",
-      "b": "20261130T233241Z-decisions-jev-1.14-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T112156Z-combined-learned-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
-      "task": "item_categories"
-    },
-    {
-      "a": "20261201T112156Z-combined-learned-items",
-      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T112156Z-combined-learned-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
-      "task": "item_categories"
-    },
-    {
-      "a": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "b": "20261130T233241Z-decisions-jev-1.14-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
-      "task": "item_categories"
-    },
-    {
-      "a": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "declared": true,
-      "dimension": "declared",
-      "file": "comparisons/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
-      "task": "item_categories"
-    },
-    {
       "a": "20261201T114400Z-openrouter-claude-haiku-5.5",
       "b": "20261201T111623Z-openrouter-claude-haiku-5.5",
       "declared": true,
@@ -441,19 +393,75 @@
       "task": "ocr"
     },
     {
-      "a": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
-      "b": "20261130T233241Z-decisions-jev-1.14-items",
+      "a": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "b": "20261201T111623Z-openrouter-claude-haiku-5.5",
       "declared": true,
       "dimension": "declared",
-      "file": "comparisons/20261201T134755Z-trained-item-tfidf-e5-logreg-items__vs__20261130T233241Z-decisions-jev-1.14-items.json",
+      "file": "comparisons/20261201T141916Z-openrouter-claude-haiku-5.5__vs__20261201T111623Z-openrouter-claude-haiku-5.5.json",
+      "task": "ocr"
+    },
+    {
+      "a": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261201T144942Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T144942Z-decisions-jev-1.14-items.json",
       "task": "item_categories"
     },
     {
-      "a": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
-      "b": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "a": "20261201T145029Z-decisions-jev-1.14-items",
+      "b": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
       "declared": true,
       "dimension": "declared",
-      "file": "comparisons/20261201T134755Z-trained-item-tfidf-e5-logreg-items__vs__20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "file": "comparisons/20261201T145029Z-decisions-jev-1.14-items__vs__20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145109Z-combined-learned-items",
+      "b": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145109Z-combined-learned-items__vs__20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145109Z-combined-learned-items",
+      "b": "20261201T144942Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145109Z-combined-learned-items__vs__20261201T144942Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145109Z-trained-item-tfidf-e5-logreg-items",
+      "b": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145109Z-trained-item-tfidf-e5-logreg-items__vs__20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145109Z-trained-item-tfidf-e5-logreg-items",
+      "b": "20261201T144942Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145109Z-trained-item-tfidf-e5-logreg-items__vs__20261201T144942Z-decisions-jev-1.14-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "task": "item_categories"
+    },
+    {
+      "a": "20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "b": "20261201T144942Z-decisions-jev-1.14-items",
+      "declared": true,
+      "dimension": "declared",
+      "file": "comparisons/20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items__vs__20261201T144942Z-decisions-jev-1.14-items.json",
       "task": "item_categories"
     }
   ],
@@ -472,7 +480,7 @@
       "unchecked": 106,
       "without_ingest_id": 0
     },
-    "ground_truth_sha256": "b573cf7ccb91263b7079d65c665ca23053560e771f6393138b7ee070b7c55168",
+    "ground_truth_sha256": "f8c3fc794303bc396ee215cd43aab58a629e281a78777093e6c687d23b373ab3",
     "matching": {
       "amount_weight": 0.5,
       "match_threshold": 0.8,
@@ -600,16 +608,6 @@
       "task": "ocr"
     },
     {
-      "backend": "decisions",
-      "crops": false,
-      "file": "runs/20261130T233241Z-decisions-jev-1.14-items.json",
-      "model_name": "typesafe/jev-1.14",
-      "model_version": "typesafe/jev-1.14-20261014",
-      "prompt_version": "30f61f414d50",
-      "run_id": "20261130T233241Z-decisions-jev-1.14-items",
-      "task": "item_categories"
-    },
-    {
       "backend": "openrouter",
       "crops": false,
       "file": "runs/20261201T111623Z-openrouter-claude-haiku-5.5.json",
@@ -628,46 +626,6 @@
       "prompt_version": "a30f0e6af7a2",
       "run_id": "20261201T111623Z-openrouter-gpt-6-luna",
       "task": "ocr"
-    },
-    {
-      "backend": "mlx",
-      "crops": false,
-      "file": "runs/20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
-      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
-      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
-      "prompt_version": "83c962ceb1fc",
-      "run_id": "20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "task": "item_categories"
-    },
-    {
-      "backend": "decisions",
-      "crops": false,
-      "file": "runs/20261201T112115Z-decisions-jev-1.14-items.json",
-      "model_name": "typesafe/jev-1.14",
-      "model_version": "typesafe/jev-1.14-20261014",
-      "prompt_version": "95e884bf5068",
-      "run_id": "20261201T112115Z-decisions-jev-1.14-items",
-      "task": "item_categories"
-    },
-    {
-      "backend": "combined",
-      "crops": false,
-      "file": "runs/20261201T112156Z-combined-learned-items.json",
-      "model_name": "combined:learned",
-      "model_version": null,
-      "prompt_version": "6eb0f40b8ebe",
-      "run_id": "20261201T112156Z-combined-learned-items",
-      "task": "item_categories"
-    },
-    {
-      "backend": "mlx",
-      "crops": false,
-      "file": "runs/20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
-      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
-      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
-      "prompt_version": "83c962ceb1fc",
-      "run_id": "20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items",
-      "task": "item_categories"
     },
     {
       "backend": "openrouter",
@@ -710,13 +668,73 @@
       "task": "ocr"
     },
     {
+      "backend": "openrouter",
+      "crops": false,
+      "file": "runs/20261201T141916Z-openrouter-claude-haiku-5.5.json",
+      "model_name": "anthropic/claude-haiku-5.5",
+      "model_version": "anthropic/claude-haiku-5.5-20261007",
+      "prompt_version": "a30f0e6af7a2",
+      "run_id": "20261201T141916Z-openrouter-claude-haiku-5.5",
+      "task": "ocr"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "83c962ceb1fc",
+      "run_id": "20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "decisions",
+      "crops": false,
+      "file": "runs/20261201T144942Z-decisions-jev-1.14-items.json",
+      "model_name": "typesafe/jev-1.14",
+      "model_version": "typesafe/jev-1.14-20261014",
+      "prompt_version": "30f61f414d50",
+      "run_id": "20261201T144942Z-decisions-jev-1.14-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "decisions",
+      "crops": false,
+      "file": "runs/20261201T145029Z-decisions-jev-1.14-items.json",
+      "model_name": "typesafe/jev-1.14",
+      "model_version": "typesafe/jev-1.14-20261014",
+      "prompt_version": "95e884bf5068",
+      "run_id": "20261201T145029Z-decisions-jev-1.14-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "combined",
+      "crops": false,
+      "file": "runs/20261201T145109Z-combined-learned-items.json",
+      "model_name": "combined:learned",
+      "model_version": null,
+      "prompt_version": "ade5baf7fdf9",
+      "run_id": "20261201T145109Z-combined-learned-items",
+      "task": "item_categories"
+    },
+    {
       "backend": "trained",
       "crops": false,
-      "file": "runs/20261201T134755Z-trained-item-tfidf-e5-logreg-items.json",
+      "file": "runs/20261201T145109Z-trained-item-tfidf-e5-logreg-items.json",
       "model_name": "item-tfidf-e5-logreg",
       "model_version": "v1",
       "prompt_version": null,
-      "run_id": "20261201T134755Z-trained-item-tfidf-e5-logreg-items",
+      "run_id": "20261201T145109Z-trained-item-tfidf-e5-logreg-items",
+      "task": "item_categories"
+    },
+    {
+      "backend": "mlx",
+      "crops": false,
+      "file": "runs/20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items.json",
+      "model_name": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+      "model_version": "defcdea7cc7a4b0858fea563cbbce171d328e457",
+      "prompt_version": "83c962ceb1fc",
+      "run_id": "20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items",
       "task": "item_categories"
     }
   ]

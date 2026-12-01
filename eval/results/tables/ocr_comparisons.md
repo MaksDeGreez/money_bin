@@ -51,5 +51,6 @@
 | declared | 20261201T114400Z-openrouter-claude-haiku-5.5 | 20261201T111623Z-openrouter-claude-haiku-5.5 | 147 | -1.8 [-14.3, 11.3] | -3.4 [-15.1, 7.1] | -1.7 [-13.1, 9.7] | -5.6 [-14.0, 1.6] | 0.0 [-5.4, 5.4] | 1.000 |
 | declared | 20261201T120927Z-openrouter-claude-sonnet-5.5 | 20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit | 24 | 6.2 [0.0, 21.4] | 0.0 [0.0, 0.0] | 35.3 [14.3, 58.8] | 60.4 [35.5, 84.0] | 0.0 [0.0, 0.0] | 1.000 |
 | declared | 20261201T120927Z-openrouter-claude-sonnet-5.5 | 20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit | 41 | 0.0 [0.0, 0.0] | 19.5 [7.3, 31.7] | 26.8 [14.6, 39.0] | n/a | 0.0 [0.0, 0.0] | 1.000 |
+| declared | 20261201T141916Z-openrouter-claude-haiku-5.5 | 20261201T111623Z-openrouter-claude-haiku-5.5 | 147 | 8.8 [1.8, 16.1] | 5.2 [-1.9, 12.8] | 5.2 [-3.8, 13.6] | 9.7 [4.2, 15.9] | -9.5 [-14.3, -5.4] | 0.062 |
 
 Run A minus run B, in percentage points, on the receipts both runs cover, with a paired 95% bootstrap interval; p = McNemar's exact test on per-receipt correctness of the total.

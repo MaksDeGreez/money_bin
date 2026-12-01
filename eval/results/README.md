@@ -29,7 +29,7 @@ harness". The reasons: `docs/decisions/0014-evaluation-harness.md` and
 ## The runs of 1 December 2026
 
 The first full evaluation: prompt version `a30f0e6af7a2`, image side 2048, 3072 answer tokens, no setting
-changed after a score was seen. The run files do not yet say which receipts a run covered or which
+changed after a score was seen, except in the one extra run declared below. The run files do not yet say which receipts a run covered or which
 options an item-category run had, so they are listed here. The eleven runs dated 18 November are the
 pilot runs over 20 receipts with a tax-service QR code.
 
@@ -38,23 +38,27 @@ allows it; the header fields over every covered receipt with QR fields):
 
 | Run id | What it is | Receipts |
 | --- | --- | --- |
-| `20261201T111623Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos | 147: the 106 with ground truth and 41 others with complete QR fields |
+| `20261201T111623Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos (the main run) | 147: the 106 with ground truth and 41 others with complete QR fields |
+| `20261201T141916Z-openrouter-claude-haiku-5.5` | Haiku 5.5, full photos, 8192 answer tokens: an extra run declared after the failure analysis (every parse failure of the main run ended on the 3072 limit). It is reported beside the main run, never instead of it | the same 147 |
 | `20261201T114400Z-openrouter-claude-haiku-5.5` | Haiku 5.5, cropped photos | the same 147 |
 | `20261201T111623Z-openrouter-gpt-6-luna` | gpt-6-luna, full photos | the same 147 |
 | `20261201T120927Z-openrouter-claude-sonnet-5.5` | Sonnet 5.5, full photos | 65: every receipt with QR fields and the ground-truth receipts it did not pre-fill (items scored on 13) |
 | `20261201T121811Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 1 | the 106 with ground truth |
 | `20261201T132354Z-mlx-qwen3-vl-8b-instruct-4bit` | local Qwen3-VL-8B, full photos, part 2 | the 41 others with complete QR fields (no item ground truth) |
 
-Item-category runs (775 labelled items of 106 receipts each):
+Item-category runs (775 labelled items of 106 receipts each). They were made from the ground-truth
+export after the bag-line correction (`docs/decisions/0022-ground-truth-category-rule-correction.md`:
+72 bag lines moved to Household supplies by a written rule, after the first results had been seen) and
+replace the six item-category runs of the earlier export, whose files were here before:
 
 | Run id | What it is |
 | --- | --- |
-| `20261201T111624Z-mlx-qwen3-vl-8b-instruct-4bit-items` | the app's pipeline: the label memory first (350 items), the local model for the rest |
-| `20261201T112157Z-mlx-qwen3-vl-8b-instruct-4bit-items` | the local model alone, no label memory |
-| `20261130T233241Z-decisions-jev-1.14-items` | the decision model alone, flat strategy |
-| `20261201T112115Z-decisions-jev-1.14-items` | the decision model verifying the candidates of the app's pipeline run (not the model on its own) |
-| `20261201T112156Z-combined-learned-items` | the learned combination of the app's pipeline run and the flat decision-model run; its first block of receipts (122 items) is a plain average |
-| `20261201T134755Z-trained-item-tfidf-e5-logreg-items` | the trained categoriser, five folds grouped by receipt |
+| `20261201T144431Z-mlx-qwen3-vl-8b-instruct-4bit-items` | the app's pipeline: the label memory first (350 items), the local model for the rest |
+| `20261201T145117Z-mlx-qwen3-vl-8b-instruct-4bit-items` | the local model alone, no label memory |
+| `20261201T144942Z-decisions-jev-1.14-items` | the decision model alone, flat strategy |
+| `20261201T145029Z-decisions-jev-1.14-items` | the decision model verifying the candidates of the app's pipeline run (not the model on its own) |
+| `20261201T145109Z-combined-learned-items` | the learned combination of the app's pipeline run and the flat decision-model run; its first block of receipts (122 items) is a plain average |
+| `20261201T145109Z-trained-item-tfidf-e5-logreg-items` | the trained categoriser, five folds grouped by receipt |
 
 Reading the tables of this set:
 
@@ -73,7 +77,9 @@ Reading the tables of this set:
   model reports no cost; the combined run's cost covers only the items the decision model answered.
 - The trained categoriser records no time per item (`n/a`).
 - Every parse failure of a hosted run ended on the answer-token limit, on the first call and on the
-  repair pass. A failed receipt counts as wrong on every field.
+  repair pass. A failed receipt counts as wrong on every field. The extra Haiku 5.5 run with 8192
+  answer tokens had no parse failure; the two Haiku runs on full photos differ in `run.max_tokens`
+  of their run files (3072 and 8192).
 - The ground truth of the categories was reviewed by a person who could see the stored category; every
   run except the flat decision-model run and the trained one is scored on labels chosen with the local
   categoriser's suggestions on screen.

@@ -1,0 +1,2818 @@
+{
+  "cost_usd": {
+    "complete": true,
+    "per_1000_receipts_usd": "1.6952",
+    "per_receipt_usd": "0.001695",
+    "receipts_with_cost": 147,
+    "receipts_without_cost": 0,
+    "total_usd": "0.2491994"
+  },
+  "counts": {
+    "excluded_listed": 0,
+    "excluded_prefilled_items": 11,
+    "excluded_prefilled_items_unknown": 0,
+    "excluded_prefilled_kind": 11,
+    "excluded_prefilled_kind_unknown": 0,
+    "excluded_prefilled_merchant": 11,
+    "excluded_prefilled_merchant_unknown": 0,
+    "lines": 147,
+    "not_in_receipt_set": 0,
+    "receipts_with_adjustment": 25,
+    "skipped": 0
+  },
+  "results_version": 4,
+  "run": {
+    "backend": "openrouter",
+    "combined_from": null,
+    "constrained_decoding": null,
+    "counts": {
+      "attempted": 147,
+      "ok": 147,
+      "receipts": 147,
+      "repaired": 0
+    },
+    "crops": false,
+    "filters": {
+      "ids_file": true,
+      "limit": null,
+      "only_tax_qr": false
+    },
+    "finished_at": "2026-12-01T14:42:54.406603+00:00",
+    "git_dirty": false,
+    "git_sha": "ed5350a8266c49a9e596a095cd2a4d4e71ddbbbb",
+    "image_max_side": 2048,
+    "load_seconds": 0.572,
+    "max_tokens": 8192,
+    "model_name": "anthropic/claude-haiku-5.5",
+    "model_version": "anthropic/claude-haiku-5.5-20261007",
+    "peak_memory_gb": 0.0,
+    "prompt_version": "a30f0e6af7a2",
+    "run_id": "20261201T141916Z-openrouter-claude-haiku-5.5",
+    "started_at": "2026-12-01T14:19:16.285335+00:00",
+    "stopped": null,
+    "structured_output": true,
+    "task": "ocr"
+  },
+  "segments": {
+    "all": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            0.909091,
+            1.0
+          ],
+          "denominator": 58.0,
+          "numerator": 56.0,
+          "value": 0.965517
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.666538,
+            0.87931
+          ],
+          "denominator": 58.0,
+          "numerator": 45.0,
+          "value": 0.775862
+        },
+        "receipt_number": {
+          "ci95": [
+            0.508772,
+            0.755176
+          ],
+          "denominator": 58.0,
+          "numerator": 37.0,
+          "value": 0.637931
+        },
+        "time": {
+          "ci95": [
+            0.83665,
+            0.981481
+          ],
+          "denominator": 58.0,
+          "numerator": 53.0,
+          "value": 0.913793
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 57.0,
+          "numerator": 57.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": [
+            0.014671,
+            0.025284
+          ],
+          "denominator": 19181.0,
+          "numerator": 372.0,
+          "value": 0.019394
+        },
+        "cer_plain": {
+          "ci95": [
+            0.020722,
+            0.034922
+          ],
+          "denominator": 18973.0,
+          "numerator": 508.0,
+          "value": 0.026775
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": [
+              0.955262,
+              1.0
+            ],
+            "denominator": 95.0,
+            "numerator": 93.263889,
+            "value": 0.981725
+          },
+          "f1_micro": {
+            "ci95": [
+              0.95814,
+              1.0
+            ],
+            "denominator": 1370.0,
+            "numerator": 1346.0,
+            "value": 0.982482
+          },
+          "precision": {
+            "ci95": [
+              0.95814,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          },
+          "recall": {
+            "ci95": [
+              0.95814,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": [
+              0.945606,
+              0.99256
+            ],
+            "denominator": 95.0,
+            "numerator": 92.401252,
+            "value": 0.972645
+          },
+          "f1_micro": {
+            "ci95": [
+              0.948374,
+              0.992391
+            ],
+            "denominator": 1370.0,
+            "numerator": 1334.0,
+            "value": 0.973723
+          },
+          "precision": {
+            "ci95": [
+              0.948374,
+              0.992391
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          },
+          "recall": {
+            "ci95": [
+              0.948374,
+              0.992391
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          }
+        },
+        "predicted_items": 685,
+        "quantity_match": {
+          "ci95": [
+            0.944962,
+            0.989484
+          ],
+          "denominator": 667.0,
+          "numerator": 648.0,
+          "value": 0.971514
+        },
+        "receipts": 95,
+        "reference_items": 685,
+        "strict": {
+          "f1_macro": {
+            "ci95": [
+              0.925059,
+              0.976529
+            ],
+            "denominator": 95.0,
+            "numerator": 90.557662,
+            "value": 0.953239
+          },
+          "f1_micro": {
+            "ci95": [
+              0.930432,
+              0.97717
+            ],
+            "denominator": 1370.0,
+            "numerator": 1310.0,
+            "value": 0.956204
+          },
+          "precision": {
+            "ci95": [
+              0.930432,
+              0.97717
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          },
+          "recall": {
+            "ci95": [
+              0.930432,
+              0.97717
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          }
+        },
+        "unit_price_match": {
+          "ci95": [
+            0.947177,
+            0.989014
+          ],
+          "denominator": 607.0,
+          "numerator": 590.0,
+          "value": 0.971993
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.702879,
+          0.842885
+        ],
+        "denominator": 141.0,
+        "numerator": 109.0,
+        "value": 0.77305
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 136.0,
+          "numerator": 136.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 136,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": [
+          0.300947,
+          0.5
+        ],
+        "denominator": 95.0,
+        "numerator": 38.0,
+        "value": 0.4
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 147.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 147,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 147,
+        "mean": 9.643,
+        "median": 8.594,
+        "p90": 17.208
+      }
+    },
+    "card_slip": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "fiscal_number": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipt_number": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "time": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "total": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "parse_failed": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "receipts": 0,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 0,
+        "mean": null,
+        "median": null,
+        "p90": null
+      }
+    },
+    "crop_failed": null,
+    "fiscal": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            0.907407,
+            1.0
+          ],
+          "denominator": 58.0,
+          "numerator": 56.0,
+          "value": 0.965517
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.666667,
+            0.882353
+          ],
+          "denominator": 58.0,
+          "numerator": 45.0,
+          "value": 0.775862
+        },
+        "receipt_number": {
+          "ci95": [
+            0.507676,
+            0.754386
+          ],
+          "denominator": 58.0,
+          "numerator": 37.0,
+          "value": 0.637931
+        },
+        "time": {
+          "ci95": [
+            0.839286,
+            0.978272
+          ],
+          "denominator": 58.0,
+          "numerator": 53.0,
+          "value": 0.913793
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 57.0,
+          "numerator": 57.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": [
+            0.014441,
+            0.025031
+          ],
+          "denominator": 19181.0,
+          "numerator": 372.0,
+          "value": 0.019394
+        },
+        "cer_plain": {
+          "ci95": [
+            0.02045,
+            0.034532
+          ],
+          "denominator": 18973.0,
+          "numerator": 508.0,
+          "value": 0.026775
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": [
+              0.955036,
+              1.0
+            ],
+            "denominator": 95.0,
+            "numerator": 93.263889,
+            "value": 0.981725
+          },
+          "f1_micro": {
+            "ci95": [
+              0.957591,
+              1.0
+            ],
+            "denominator": 1370.0,
+            "numerator": 1346.0,
+            "value": 0.982482
+          },
+          "precision": {
+            "ci95": [
+              0.957591,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          },
+          "recall": {
+            "ci95": [
+              0.957591,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": [
+              0.945977,
+              0.992961
+            ],
+            "denominator": 95.0,
+            "numerator": 92.401252,
+            "value": 0.972645
+          },
+          "f1_micro": {
+            "ci95": [
+              0.948821,
+              0.992347
+            ],
+            "denominator": 1370.0,
+            "numerator": 1334.0,
+            "value": 0.973723
+          },
+          "precision": {
+            "ci95": [
+              0.948821,
+              0.992347
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          },
+          "recall": {
+            "ci95": [
+              0.948821,
+              0.992347
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          }
+        },
+        "predicted_items": 685,
+        "quantity_match": {
+          "ci95": [
+            0.947202,
+            0.989653
+          ],
+          "denominator": 667.0,
+          "numerator": 648.0,
+          "value": 0.971514
+        },
+        "receipts": 95,
+        "reference_items": 685,
+        "strict": {
+          "f1_macro": {
+            "ci95": [
+              0.926175,
+              0.976134
+            ],
+            "denominator": 95.0,
+            "numerator": 90.557662,
+            "value": 0.953239
+          },
+          "f1_micro": {
+            "ci95": [
+              0.93131,
+              0.977162
+            ],
+            "denominator": 1370.0,
+            "numerator": 1310.0,
+            "value": 0.956204
+          },
+          "precision": {
+            "ci95": [
+              0.93131,
+              0.977162
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          },
+          "recall": {
+            "ci95": [
+              0.93131,
+              0.977162
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          }
+        },
+        "unit_price_match": {
+          "ci95": [
+            0.94764,
+            0.989832
+          ],
+          "denominator": 607.0,
+          "numerator": 590.0,
+          "value": 0.971993
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.702128,
+          0.836908
+        ],
+        "denominator": 141.0,
+        "numerator": 109.0,
+        "value": 0.77305
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 136.0,
+          "numerator": 136.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 136,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": [
+          0.303371,
+          0.490005
+        ],
+        "denominator": 95.0,
+        "numerator": 38.0,
+        "value": 0.4
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 147.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 147,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 147,
+        "mean": 9.643,
+        "median": 8.594,
+        "p90": 17.208
+      }
+    },
+    "kind_unknown": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "fiscal_number": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipt_number": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "time": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "total": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "parse_failed": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "receipts": 0,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 0,
+        "mean": null,
+        "median": null,
+        "p90": null
+      }
+    },
+    "multi_photo": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            0.25,
+            1.0
+          ],
+          "denominator": 4.0,
+          "numerator": 3.0,
+          "value": 0.75
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.25,
+            1.0
+          ],
+          "denominator": 4.0,
+          "numerator": 3.0,
+          "value": 0.75
+        },
+        "receipt_number": {
+          "ci95": [
+            0.0,
+            1.0
+          ],
+          "denominator": 4.0,
+          "numerator": 2.0,
+          "value": 0.5
+        },
+        "time": {
+          "ci95": [
+            0.25,
+            1.0
+          ],
+          "denominator": 4.0,
+          "numerator": 3.0,
+          "value": 0.75
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 4.0,
+          "numerator": 4.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": [
+            0.00899,
+            0.023137
+          ],
+          "denominator": 5590.0,
+          "numerator": 83.0,
+          "value": 0.014848
+        },
+        "cer_plain": {
+          "ci95": [
+            0.011794,
+            0.03136
+          ],
+          "denominator": 5499.0,
+          "numerator": 110.0,
+          "value": 0.020004
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "denominator": 14.0,
+            "numerator": 14.0,
+            "value": 1.0
+          },
+          "f1_micro": {
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "denominator": 388.0,
+            "numerator": 388.0,
+            "value": 1.0
+          },
+          "precision": {
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 194.0,
+            "value": 1.0
+          },
+          "recall": {
+            "ci95": [
+              1.0,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 194.0,
+            "value": 1.0
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": [
+              0.982249,
+              1.0
+            ],
+            "denominator": 14.0,
+            "numerator": 13.923077,
+            "value": 0.994505
+          },
+          "f1_micro": {
+            "ci95": [
+              0.982756,
+              1.0
+            ],
+            "denominator": 388.0,
+            "numerator": 386.0,
+            "value": 0.994845
+          },
+          "precision": {
+            "ci95": [
+              0.982756,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 193.0,
+            "value": 0.994845
+          },
+          "recall": {
+            "ci95": [
+              0.982756,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 193.0,
+            "value": 0.994845
+          }
+        },
+        "predicted_items": 194,
+        "quantity_match": {
+          "ci95": [
+            0.938268,
+            1.0
+          ],
+          "denominator": 193.0,
+          "numerator": 189.0,
+          "value": 0.979275
+        },
+        "receipts": 14,
+        "reference_items": 194,
+        "strict": {
+          "f1_macro": {
+            "ci95": [
+              0.976733,
+              1.0
+            ],
+            "denominator": 14.0,
+            "numerator": 13.867521,
+            "value": 0.990537
+          },
+          "f1_micro": {
+            "ci95": [
+              0.97484,
+              1.0
+            ],
+            "denominator": 388.0,
+            "numerator": 384.0,
+            "value": 0.989691
+          },
+          "precision": {
+            "ci95": [
+              0.97484,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 192.0,
+            "value": 0.989691
+          },
+          "recall": {
+            "ci95": [
+              0.97484,
+              1.0
+            ],
+            "denominator": 194.0,
+            "numerator": 192.0,
+            "value": 0.989691
+          }
+        },
+        "unit_price_match": {
+          "ci95": [
+            0.922319,
+            1.0
+          ],
+          "denominator": 176.0,
+          "numerator": 171.0,
+          "value": 0.971591
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.555556,
+          0.944444
+        ],
+        "denominator": 17.0,
+        "numerator": 13.0,
+        "value": 0.764706
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 16.0,
+          "numerator": 16.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 16,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": [
+          0.181818,
+          0.7
+        ],
+        "denominator": 14.0,
+        "numerator": 6.0,
+        "value": 0.428571
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 20.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 20,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 20,
+        "mean": 14.409,
+        "median": 13.57,
+        "p90": 19.008
+      }
+    },
+    "one_photo": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            0.941176,
+            1.0
+          ],
+          "denominator": 54.0,
+          "numerator": 53.0,
+          "value": 0.981481
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.67346,
+            0.886845
+          ],
+          "denominator": 54.0,
+          "numerator": 42.0,
+          "value": 0.777778
+        },
+        "receipt_number": {
+          "ci95": [
+            0.511111,
+            0.777778
+          ],
+          "denominator": 54.0,
+          "numerator": 35.0,
+          "value": 0.648148
+        },
+        "time": {
+          "ci95": [
+            0.854545,
+            0.982456
+          ],
+          "denominator": 54.0,
+          "numerator": 50.0,
+          "value": 0.925926
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 53.0,
+          "numerator": 53.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": [
+            0.015129,
+            0.02863
+          ],
+          "denominator": 13591.0,
+          "numerator": 289.0,
+          "value": 0.021264
+        },
+        "cer_plain": {
+          "ci95": [
+            0.021589,
+            0.039124
+          ],
+          "denominator": 13474.0,
+          "numerator": 398.0,
+          "value": 0.029538
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": [
+              0.947905,
+              1.0
+            ],
+            "denominator": 81.0,
+            "numerator": 79.263889,
+            "value": 0.978567
+          },
+          "f1_micro": {
+            "ci95": [
+              0.940938,
+              1.0
+            ],
+            "denominator": 982.0,
+            "numerator": 958.0,
+            "value": 0.97556
+          },
+          "precision": {
+            "ci95": [
+              0.940938,
+              1.0
+            ],
+            "denominator": 491.0,
+            "numerator": 479.0,
+            "value": 0.97556
+          },
+          "recall": {
+            "ci95": [
+              0.940938,
+              1.0
+            ],
+            "denominator": 491.0,
+            "numerator": 479.0,
+            "value": 0.97556
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": [
+              0.936087,
+              0.99241
+            ],
+            "denominator": 81.0,
+            "numerator": 78.478175,
+            "value": 0.968866
+          },
+          "f1_micro": {
+            "ci95": [
+              0.929618,
+              0.992269
+            ],
+            "denominator": 982.0,
+            "numerator": 948.0,
+            "value": 0.965377
+          },
+          "precision": {
+            "ci95": [
+              0.929618,
+              0.992269
+            ],
+            "denominator": 491.0,
+            "numerator": 474.0,
+            "value": 0.965377
+          },
+          "recall": {
+            "ci95": [
+              0.929618,
+              0.992269
+            ],
+            "denominator": 491.0,
+            "numerator": 474.0,
+            "value": 0.965377
+          }
+        },
+        "predicted_items": 491,
+        "quantity_match": {
+          "ci95": [
+            0.936013,
+            0.991758
+          ],
+          "denominator": 474.0,
+          "numerator": 459.0,
+          "value": 0.968354
+        },
+        "receipts": 81,
+        "reference_items": 491,
+        "strict": {
+          "f1_macro": {
+            "ci95": [
+              0.912801,
+              0.97345
+            ],
+            "denominator": 81.0,
+            "numerator": 76.69014,
+            "value": 0.946792
+          },
+          "f1_micro": {
+            "ci95": [
+              0.905877,
+              0.971487
+            ],
+            "denominator": 982.0,
+            "numerator": 926.0,
+            "value": 0.942974
+          },
+          "precision": {
+            "ci95": [
+              0.905877,
+              0.971487
+            ],
+            "denominator": 491.0,
+            "numerator": 463.0,
+            "value": 0.942974
+          },
+          "recall": {
+            "ci95": [
+              0.905877,
+              0.971487
+            ],
+            "denominator": 491.0,
+            "numerator": 463.0,
+            "value": 0.942974
+          }
+        },
+        "unit_price_match": {
+          "ci95": [
+            0.939329,
+            0.993213
+          ],
+          "denominator": 431.0,
+          "numerator": 419.0,
+          "value": 0.972158
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.701613,
+          0.845528
+        ],
+        "denominator": 124.0,
+        "numerator": 96.0,
+        "value": 0.774194
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 120.0,
+          "numerator": 120.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 120,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": [
+          0.291128,
+          0.5
+        ],
+        "denominator": 81.0,
+        "numerator": 32.0,
+        "value": 0.395062
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 127.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 127,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 127,
+        "mean": 8.892,
+        "median": 7.984,
+        "p90": 15.642
+      }
+    },
+    "sideways": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 3.0,
+          "numerator": 3.0,
+          "value": 1.0
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.0,
+            1.0
+          ],
+          "denominator": 3.0,
+          "numerator": 2.0,
+          "value": 0.666667
+        },
+        "receipt_number": {
+          "ci95": [
+            0.0,
+            1.0
+          ],
+          "denominator": 3.0,
+          "numerator": 1.0,
+          "value": 0.333333
+        },
+        "time": {
+          "ci95": [
+            0.0,
+            1.0
+          ],
+          "denominator": 3.0,
+          "numerator": 2.0,
+          "value": 0.666667
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 3.0,
+          "numerator": 3.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.0,
+          1.0
+        ],
+        "denominator": 3.0,
+        "numerator": 2.0,
+        "value": 0.666667
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 2.0,
+          "numerator": 2.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 2,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": null,
+        "denominator": 0.0,
+        "numerator": 0.0,
+        "value": null
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 3.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 3,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 3,
+        "mean": 11.234,
+        "median": 11.242,
+        "p90": 14.544
+      }
+    },
+    "upright": {
+      "errors": 0,
+      "fields": {
+        "date": {
+          "ci95": [
+            0.909091,
+            1.0
+          ],
+          "denominator": 55.0,
+          "numerator": 53.0,
+          "value": 0.963636
+        },
+        "fiscal_number": {
+          "ci95": [
+            0.666667,
+            0.881381
+          ],
+          "denominator": 55.0,
+          "numerator": 43.0,
+          "value": 0.781818
+        },
+        "receipt_number": {
+          "ci95": [
+            0.529384,
+            0.775519
+          ],
+          "denominator": 55.0,
+          "numerator": 36.0,
+          "value": 0.654545
+        },
+        "time": {
+          "ci95": [
+            0.854109,
+            0.983051
+          ],
+          "denominator": 55.0,
+          "numerator": 51.0,
+          "value": 0.927273
+        },
+        "total": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 54.0,
+          "numerator": 54.0,
+          "value": 1.0
+        }
+      },
+      "items": {
+        "cer_normalised": {
+          "ci95": [
+            0.014412,
+            0.025151
+          ],
+          "denominator": 19181.0,
+          "numerator": 372.0,
+          "value": 0.019394
+        },
+        "cer_plain": {
+          "ci95": [
+            0.020202,
+            0.03433
+          ],
+          "denominator": 18973.0,
+          "numerator": 508.0,
+          "value": 0.026775
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": [
+              0.95643,
+              1.0
+            ],
+            "denominator": 95.0,
+            "numerator": 93.263889,
+            "value": 0.981725
+          },
+          "f1_micro": {
+            "ci95": [
+              0.957825,
+              1.0
+            ],
+            "denominator": 1370.0,
+            "numerator": 1346.0,
+            "value": 0.982482
+          },
+          "precision": {
+            "ci95": [
+              0.957825,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          },
+          "recall": {
+            "ci95": [
+              0.957825,
+              1.0
+            ],
+            "denominator": 685.0,
+            "numerator": 673.0,
+            "value": 0.982482
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": [
+              0.94605,
+              0.993299
+            ],
+            "denominator": 95.0,
+            "numerator": 92.401252,
+            "value": 0.972645
+          },
+          "f1_micro": {
+            "ci95": [
+              0.948245,
+              0.993186
+            ],
+            "denominator": 1370.0,
+            "numerator": 1334.0,
+            "value": 0.973723
+          },
+          "precision": {
+            "ci95": [
+              0.948245,
+              0.993186
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          },
+          "recall": {
+            "ci95": [
+              0.948245,
+              0.993186
+            ],
+            "denominator": 685.0,
+            "numerator": 667.0,
+            "value": 0.973723
+          }
+        },
+        "predicted_items": 685,
+        "quantity_match": {
+          "ci95": [
+            0.948749,
+            0.990403
+          ],
+          "denominator": 667.0,
+          "numerator": 648.0,
+          "value": 0.971514
+        },
+        "receipts": 95,
+        "reference_items": 685,
+        "strict": {
+          "f1_macro": {
+            "ci95": [
+              0.925401,
+              0.977547
+            ],
+            "denominator": 95.0,
+            "numerator": 90.557662,
+            "value": 0.953239
+          },
+          "f1_micro": {
+            "ci95": [
+              0.929517,
+              0.977524
+            ],
+            "denominator": 1370.0,
+            "numerator": 1310.0,
+            "value": 0.956204
+          },
+          "precision": {
+            "ci95": [
+              0.929517,
+              0.977524
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          },
+          "recall": {
+            "ci95": [
+              0.929517,
+              0.977524
+            ],
+            "denominator": 685.0,
+            "numerator": 655.0,
+            "value": 0.956204
+          }
+        },
+        "unit_price_match": {
+          "ci95": [
+            0.948659,
+            0.990169
+          ],
+          "denominator": 607.0,
+          "numerator": 590.0,
+          "value": 0.971993
+        }
+      },
+      "items_checked_only": {
+        "cer_normalised": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "cer_plain": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "lenient": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "main": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "predicted_items": 0,
+        "quantity_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        },
+        "receipts": 0,
+        "reference_items": 0,
+        "strict": {
+          "f1_macro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "f1_micro": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "precision": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          },
+          "recall": {
+            "ci95": null,
+            "denominator": 0.0,
+            "numerator": 0.0,
+            "value": null
+          }
+        },
+        "unit_price_match": {
+          "ci95": null,
+          "denominator": 0.0,
+          "numerator": 0.0,
+          "value": null
+        }
+      },
+      "items_sum_to_total": {
+        "ci95": [
+          0.705861,
+          0.84058
+        ],
+        "denominator": 138.0,
+        "numerator": 107.0,
+        "value": 0.775362
+      },
+      "kind": {
+        "accuracy": {
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "denominator": 134.0,
+          "numerator": 134.0,
+          "value": 1.0
+        },
+        "confusion": {
+          "card_slip": {
+            "card_slip": 0,
+            "fiscal": 0,
+            "none": 0
+          },
+          "fiscal": {
+            "card_slip": 0,
+            "fiscal": 134,
+            "none": 0
+          }
+        }
+      },
+      "merchant": {
+        "ci95": [
+          0.302061,
+          0.500126
+        ],
+        "denominator": 95.0,
+        "numerator": 38.0,
+        "value": 0.4
+      },
+      "parse_failed": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "denominator": 144.0,
+        "numerator": 0.0,
+        "value": 0.0
+      },
+      "receipts": 144,
+      "repaired": 0,
+      "seconds_per_receipt": {
+        "count": 144,
+        "mean": 9.61,
+        "median": 8.558,
+        "p90": 17.208
+      }
+    }
+  }
+}
