@@ -38,7 +38,9 @@
 #
 # It is separate from booking: it never changes the receipt, its items, a transaction or an OCR column, and
 # nothing that changes those writes here. A manual record is a snapshot: later edits of the receipt, its items
-# or the ledger leave it as it was saved.
+# or the ledger leave it as it was saved; only saving it again changes it, apart from two one-off tasks that
+# write its `document` (and the receipt's items) by a fixed rule: Receipts::ConvertAdjustmentLines
+# (docs/domain.md, "Converting adjustment lines") and Receipts::RecategoriseBagLines ("Recategorising bag lines").
 class ReceiptGroundTruth < ApplicationRecord
   SCHEMA_VERSION = Document::CURRENT_VERSION
   SHA256_FORMAT = /\A[0-9a-f]{64}\z/

@@ -14,7 +14,7 @@ module Receipts
   # - The ground-truth copy (the `manual` record): the line is removed from the document, the two adjustment keys
   #   set, and the record stored as schema version 3 once the new document is valid. Only `document` and
   #   `schema_version` are written: what pre-filled it, its categories, its check and `updated_at` stay as they
-  #   are. This is the one change to a manual record that is not a person saving it again.
+  #   are. Besides Receipts::RecategoriseBagLines, the one change to a manual record that is not a person saving it.
   # - A line whose amount is exactly zero is removed and sets no adjustment.
   # - The whole receipt is refused (both copies left as they are, the reason reported) when either copy breaks a
   #   rule about the line: a card slip, more than one such line, an amount that is null or unreadable, a quantity,
@@ -37,7 +37,11 @@ module Receipts
   # run changes nothing: what was converted has no line left, and the receipts it skipped, refused or only
   # reported are found and reported again, unchanged.
   class ConvertAdjustmentLines
+    include CorrectionRun
+
     NAMES = Receipt::ADJUSTMENT_LINE_NAMES
+    REPORT_PREFIX = "adjustment-conversion"
+    REPORT_HOLDS = "amounts"
     OUTCOMES = {
       converted: "converted",
       record_only: "ground truth converted, the receipt copy skipped (booked, not extracted, or OCR queued)",
@@ -133,39 +137,6 @@ module Receipts
     end
 
     private
-      # The folder is resolved once, checked, created, and the report's unique name chosen in it, before anything
-      # is read or written.
-      def report_path
-        raise Error, "Usage: a folder for the report is needed" if @report_dir.blank?
-
-        dir = PrivateFolder.resolve(@report_dir)
-        if PrivateFolder.inside_git_repository?(dir)
-          raise Error, "The report folder is inside a git repository; choose one outside it (the report lists amounts)."
-        end
-
-        PrivateFolder.create(dir)
-        raise Error, "The report folder is not a folder." unless dir.directory?
-
-        name = "adjustment-conversion-#{@now.utc.strftime('%Y%m%dT%H%M%SZ')}-#{SecureRandom.hex(3)}#{'-dry-run' if @dry_run}.txt"
-        dir.join(name).to_s
-      rescue PrivateFolder::Unresolvable, SystemCallError
-        raise Error, "The report folder cannot be used (it cannot be created, or a link on its path points nowhere)."
-      end
-
-      def open_report(path)
-        PrivateFolder.create_file(path)
-      rescue SystemCallError
-        raise Error, "The report file cannot be created in the report folder; nothing was converted."
-      end
-
-      # Written and flushed at once: a receipt's line reaches the file before its transaction commits, and its
-      # "done" line only after the transaction has returned.
-      def write(file, text)
-        file.puts(text)
-        file.flush
-        file.fsync
-      end
-
       def convert_all(file, report)
         changed = []
         candidate_ids.each do |id|
@@ -328,13 +299,6 @@ module Receipts
         Array(record.current_document["items"]).any? { |row| row.is_a?(Hash) && NAMES.key?(row["name"]) }
       end
 
-      def receipt_skip_reason(receipt)
-        if receipt.reviewed? then "booked"
-        elsif !receipt.extracted? then "not extracted"
-        elsif receipt.ocr_pending? || receipt.in_ocr_batch? then "OCR queued or held in a batch"
-        end
-      end
-
       # Through the model: its rules apply and `lock_version` moves.
       def convert_receipt(receipt, item, line)
         receipt.items.find { |candidate| candidate.id == item.id }.mark_for_destruction
@@ -365,20 +329,6 @@ module Receipts
 
       def describe_line(line)
         line.kind ? "#{line.kind} #{line.amount.to_s('F')}" : "a zero line removed"
-      end
-
-      # Runs the block in a transaction that is rolled back; returns nothing changed.
-      def rolled_back
-        Receipt.transaction(requires_new: true) do
-          yield
-          raise ActiveRecord::Rollback
-        end
-        []
-      end
-
-      def quietly(&block)
-        logger = ActiveRecord::Base.logger
-        logger ? logger.silence(Logger::WARN, &block) : yield
       end
 
       # Names what was refused, never the refused value.

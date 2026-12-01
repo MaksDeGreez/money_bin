@@ -67,3 +67,19 @@ namespace :receipts do
     abort error.message
   end
 end
+
+# Puts shop and packing bag lines (an item whose first word begins with "пакет") under Household supplies, in the
+# manual ground truth and in the receipts' own items, keeping each record's "categories reviewed" mark
+# (docs/domain.md, "Recategorising bag lines"). The work is done by Receipts::RecategoriseBagLines; REPORT_DIR
+# (outside git) gets the report file. Exit status 1 when a receipt failed.
+namespace :receipts do
+  desc "Move bag item lines to Household supplies in the manual ground truth and the receipts; report in REPORT_DIR (DRY_RUN=1 rolls back)"
+  task :recategorise_bag_lines, [ :report_dir ] => :environment do |_task, args|
+    abort "Usage: bin/rails \"receipts:recategorise_bag_lines[REPORT_DIR]\" (DRY_RUN=1 for a dry run)" if args[:report_dir].blank?
+
+    report = Receipts::RecategoriseBagLines.call(args[:report_dir], dry_run: ENV["DRY_RUN"] == "1")
+    exit 1 if report.failed?
+  rescue Receipts::RecategoriseBagLines::Error => error
+    abort error.message
+  end
+end
