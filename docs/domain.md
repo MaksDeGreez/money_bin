@@ -1791,8 +1791,14 @@ Groceries. `bin/rails "receipts:recategorise_bag_lines[REPORT_DIR]"` (`Receipts:
 
 - **a bag line** is an item whose name's first word, on its letters only, in lower case and with Latin look-alike
   letters read as Cyrillic (as `ItemName.key`), begins with "пакет" ("Пакет", "Пакети", "ПАКЕТ майка",
-  "Пакет-майка"). A name where the word comes later (food sold in a pack) is a near miss: listed in the report,
-  never changed;
+  "Пакет-майка"). A name where the word comes later is a near miss: listed in the report, never changed. The
+  rule is about the first word only, so it can miss a bag named otherwise ("П/е пакет", "Еко-пакет", "Фасувальний
+  пакет", a name that starts with a code) and can match a line that is not a bag ("Пакетований чай", "Пакетики
+  чаю");
+- **before the real run**, the person running it must read every changed line and every near miss in the dry
+  run's private report, and must not run it for real while a changed line is not a bag. A bag the rule missed is
+  corrected by hand in the review form ("Save as ground truth" with the changed category, which clears that
+  record's "categories reviewed" mark);
 - the target is the category with that slug; when it does not exist the task stops before touching anything;
 - one database transaction per receipt with a bag line in its items or its manual record, under the review
   form's locks (the receipt row, then its manual record), each copy judged by its own item names;
@@ -1804,7 +1810,10 @@ Groceries. `bin/rails "receipts:recategorise_bag_lines[REPORT_DIR]"` (`Receipts:
 - **the receipt copy:** the bag items' `category` only (not the suggestion, its confidence or source, nor
   `accepted_by_user`), saved through the receipt so its `lock_version` moves and an open review form goes stale.
   Skipped, with its record still corrected, as in "Converting adjustment lines": a booked, not `extracted` or
-  OCR-busy receipt, and one that would not be valid;
+  OCR-busy receipt, and one that would not be valid. A skipped copy keeps the old category while its record is
+  corrected, so the two differ: a later "Save as ground truth" from that receipt would write the old category
+  back (after the confirmation diff shows it) and clear the mark. Only a copy that was written agrees with its
+  record. A receipt without a manual record has its copy corrected too;
 - a line already under the target is counted as already right; a line with no category is left as it is (the
   task moves a person's choice, it does not make one). Transactions, payees, OCR and QR columns, the status
   and any other category are never written;
@@ -1812,10 +1821,12 @@ Groceries. `bin/rails "receipts:recategorise_bag_lines[REPORT_DIR]"` (`Receipts:
   receipt is touched, each receipt's lines flushed before its commit and a "done" line after) lists the
   changed lines with their names and the old and new category. The console prints counts, category slugs and
   receipt ids only: receipts examined, bag lines found, already right, changed (by the old category), records
-  and receipt copies changed, receipt copies skipped by reason, near misses. A second run changes nothing and
-  says so.
+  and receipt copies changed (and how many of those copies belong to receipts without a manual record), receipt
+  copies skipped by reason, near misses. A second run changes nothing and says so.
 
 After a real run the ground-truth export changes, so every item-category run is made again from the new export.
+A line moved by mistake is set back either by "Save as ground truth" with the category changed back (which
+clears that record's mark) or from the backup made before the run.
 
 ## Reports
 

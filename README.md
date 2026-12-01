@@ -600,7 +600,9 @@ Ground truth for the evaluation (rules: [`docs/domain.md`](docs/domain.md), "Man
 - shop and packing bags belong to Household supplies. After a backup (`bin/db-backup --verify`), a dry run
   and then the real run move every bag line (an item whose first word begins with "пакет") saved under
   another category there, in the ground truth and in the receipt, keeping the "categories reviewed" mark;
-  then export the ground truth again (rules: [`docs/domain.md`](docs/domain.md), "Recategorising bag lines"):
+  then export the ground truth again (rules: [`docs/domain.md`](docs/domain.md), "Recategorising bag lines").
+  The rule looks at the first word only: read every changed line and every near miss in the dry run's report
+  before the real run, and do not run it for real if a changed line is not a bag:
 
   ```sh
   DRY_RUN=1 bin/rails "receipts:recategorise_bag_lines[$HOME/Documents/money_bin_data/reports]"

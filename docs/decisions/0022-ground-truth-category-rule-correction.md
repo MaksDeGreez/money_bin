@@ -32,16 +32,27 @@ which receipt copies may be written are one module, `Receipts::CorrectionRun`, u
 
 A bag line is an item whose name's first word, on its letters only, in lower case and with Latin
 look-alike letters read as Cyrillic (as `ItemName.key` reads them), begins with "пакет". A name where
-the word comes later describes food sold in a pack: it is listed in the report as a near miss and
-never changed. A line already under the target is already right; a line with no category is left
-alone, since the task moves a choice a person made, it does not make one.
+the word comes later is listed in the report as a near miss and never changed. A line already under
+the target is already right; a line with no category is left alone, since the task moves a choice a
+person made, it does not make one.
+
+The rule is about the first word, so it is not exact either way: it can miss a bag named otherwise
+("П/е пакет", "Еко-пакет", "Фасувальний пакет", a name that starts with a code) and it can match a
+line that is not a bag ("Пакетований чай", "Пакетики чаю"). So the person running the task must read
+every changed line and every near miss in the dry run's private report before the real run, and must
+not run it for real while a changed line is not a bag. A missed bag is corrected by hand in the
+review form.
 
 ### Both copies, each by its own names
 
 The `manual` ground-truth record (its `document` only, in the schema version it is stored in) and the
 receipt's own items (their `category` only, through the receipt, so `lock_version` moves) are
-corrected, so the review form and a later "Save as ground truth" agree with the record. A booked, not
-extracted or OCR-busy receipt keeps its own copy, as in the conversion; its record is still corrected.
+corrected. Where the receipt copy was written, the review form and a later "Save as ground truth"
+agree with the record. A booked, not extracted, OCR-busy or not valid receipt keeps its own copy, as
+in the conversion, while its record is still corrected: the two copies then differ, and a later "Save
+as ground truth" from that receipt would write the old category back (after the confirmation diff)
+and clear the mark. A receipt without a manual record has its own copy corrected too; the console
+counts those apart, so the owner sees them in the dry run.
 A `dps_xml` record carries no categories and is never touched; transactions, payees, suggestions, OCR
 and QR columns are never written.
 
@@ -61,6 +72,11 @@ were made to a named kind of line, the same way on every record.
   had been seen. That is why it is a fixed rule applied to every line it matches, whatever any
   categoriser answered for that line, and why the near misses are left for a person rather than
   guessed at.
-- A first word that begins with "пакет" but is not a bag ("Пакетик ...") would be moved too; the report
-  lists every changed line, so such a case can be found and set back by hand.
+- After the task, a reviewed record holds categories on its bag lines that came from the owner's
+  written rule, not from the person's line-by-line review; the "categories reviewed" mark is kept on
+  the owner's decision.
+- A first word that begins with "пакет" but is not a bag would be moved too, which is why the dry run's
+  report is read first. A line moved by mistake after a real run is set back either by "Save as
+  ground truth" with the category changed back, which clears that record's `categories_reviewed_at`,
+  or from the backup made before the run.
 - The task is one-off. Another rule found the same way would get its own task and its own record.
