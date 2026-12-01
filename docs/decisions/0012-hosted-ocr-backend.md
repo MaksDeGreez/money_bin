@@ -255,3 +255,9 @@ Three consequences reach beyond the measured model:
   `--max-tokens 3072`, or declare the comparison (`--compare`, a comparisons file).
 - The code does not read an endpoint's own output cap: a model whose zero-retention endpoints cap answers
   below 8192 needs `OPENROUTER_MAX_TOKENS` set to that cap or lower.
+
+2026-12-01, later the same day: the sentence above that the main evaluation results stay those of the
+3072 run is replaced. The 3072 cap is treated as a configuration error of the run settings, the runs
+with 8192 answer tokens are the main OCR results for every hosted model, and the 3072 runs stay beside
+them as the first runs; the reasons and the threat to validity are in
+`docs/decisions/0023-ocr-answer-limit-main-results.md`.

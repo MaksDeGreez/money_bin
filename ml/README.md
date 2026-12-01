@@ -577,7 +577,10 @@ Rails job retries (up to 5 attempts, each paid and each holding the single OCR
 worker for up to 100 s), where a cut answer used to end as one 422 after at
 most two calls. The measured Claude Haiku 5.5 run (median 8.6 s, 90th
 percentile 17.2 s) shows it does not happen for that model; other models are
-unmeasured.
+unmeasured. The 3072 cap of the first evaluation runs is treated as a
+configuration error: the hosted runs with 8192 answer tokens are the main OCR
+results, and the 3072 runs are kept beside them as the first runs
+(`docs/decisions/0023-ocr-answer-limit-main-results.md`).
 
 ## Batch mode
 
