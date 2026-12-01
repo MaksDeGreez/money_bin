@@ -45,7 +45,7 @@ module MlBatchStubs
 
   def stub_ml_batch_estimate(cost: "0.0123", cost_max: "0.0456")
     stub_ml_batch(:post, "/ocr/batches/estimate",
-      body: { receipts: 1, images: 1, prompt_tokens: 2100, completion_tokens_typical: 1200, completion_tokens_max: 3072,
+      body: { receipts: 1, images: 1, prompt_tokens: 2100, completion_tokens_typical: 1200, completion_tokens_max: 8192,
               cost_usd: cost, cost_usd_max: cost_max, model_name: "example/vision-model",
               model_version: "example/vision-model-20260101", basis: "Rough: within a factor of two either way." })
   end

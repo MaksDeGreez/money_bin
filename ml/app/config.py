@@ -85,7 +85,9 @@ class Settings(BaseSettings):
     # timeout (120 s), so the client never gives up on a call that is still paid.
     openrouter_timeout: float = Field(default=100.0, ge=10, le=600)
     # The most tokens the model may write for one answer (as MLX_OCR_MAX_TOKENS).
-    openrouter_max_tokens: int = Field(default=3072, gt=0)
+    # Higher than the local default: an answer cut at the limit fails its
+    # repair pass the same way and is paid twice (ADR 0012, addendum 2026-12-01).
+    openrouter_max_tokens: int = Field(default=8192, gt=0)
     # The longer side photos are scaled to before they are sent (as
     # MLX_OCR_IMAGE_MAX_SIDE, with the same default, so a comparison sends the
     # same pixels to both backends).

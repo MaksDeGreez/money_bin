@@ -218,3 +218,40 @@ item names and the app's category list, nothing else; `docs/decisions/0015-item-
   the first call took: it would most likely be paid for and lost. A 504 is still retried by the job,
   which sends the photos again. A halt (above) is not shown by `/health`; the log shows it, and every
   `/ocr` answers 424 until the service is restarted.
+
+## Addendum (2026-12-01): the default answer limit becomes 8192 tokens
+
+A setting change, not a new decision. `OPENROUTER_MAX_TOKENS` was 3072 by default, the local backend's
+value (`MLX_OCR_MAX_TOKENS`, which stays 3072). In the evaluation of 1 December 2026 every parse failure
+of a hosted OCR run ended on that limit, on the first call and again on the repair pass (the hosted
+Claude Haiku 5.5 run: 14 of 147 receipts). The repair pass asks under the same limit, so an answer cut at
+the limit is cut again: the receipt fails and both calls are paid.
+
+A declared extra run of the same model on the same 147 receipts, with only the limit raised to 8192, had
+no parse failure and needed no repair pass (147 of 147 read; 31 answers were longer than 3072 tokens). It
+was no slower (median 8.6 s per receipt against 8.9 s, 90th percentile 17.2 s against 26.5 s) and cost no
+more ($1.70 against $2.00 per 1,000 receipts, since no repair calls were paid). The default is therefore
+8192. The main evaluation results stay those of the 3072 run; the 8192 run is reported beside them.
+
+Nothing else changes: the prompt, the parsing, the repair pass and `OPENROUTER_TIMEOUT` (100 seconds, still
+under the Rails client's 120-second OCR timeout) stay as they were. What follows from the setting: a batch
+estimate's maximum (`cost_usd_max`, every answer at the limit) grows with it, the batch requests carry the
+new limit, and the hosted item categoriser's own cap (64 plus 32 tokens per item, at most this setting)
+now always applies, since a request holds at most 200 items (`MAX_TEXTS`): at most 6464 tokens, where
+before a request with more than 94 items was held at 3072.
+
+Three consequences reach beyond the measured model:
+
+- The deadline can now come before the limit. Writing 8192 tokens within `OPENROUTER_TIMEOUT` (100 s,
+  less connecting, uploading and reading the photos) needs roughly 90 tokens a second; a slower model on a
+  very long or runaway answer hits the deadline first. That ends as a 504 `openrouter_timeout`, which
+  `ReceiptOcrJob` treats as transient and retries (5 attempts in all, each paid and each holding the single
+  OCR worker for up to the 100 s), where a cut answer used to end as one 422 `ocr_parse_failed` after at
+  most two calls. The measured run (Claude Haiku 5.5: median 8.6 s, 90th percentile 17.2 s per receipt)
+  shows it does not happen for that model; it says nothing for another `OPENROUTER_OCR_MODEL`.
+- Evaluation: the harness pairs runs automatically only when their token limits are equal
+  (`ml/evaluation/comparisons.py`), so an `ocr_run` of a hosted model at the new default no longer pairs
+  with a local run (3072) or an earlier hosted run made at 3072. For a like-for-like comparison pass
+  `--max-tokens 3072`, or declare the comparison (`--compare`, a comparisons file).
+- The code does not read an endpoint's own output cap: a model whose zero-retention endpoints cap answers
+  below 8192 needs `OPENROUTER_MAX_TOKENS` set to that cap or lower.
