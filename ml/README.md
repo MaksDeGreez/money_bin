@@ -1077,6 +1077,10 @@ combined run folder in the same format (`source: combined`):
   The first block gets the plain average (`warm_up_items`); unscored items a fit
   on every usable label. Because of the warm-up block the run never claims
   `calibrated` scores, although the fitted probabilities are fitted to labels.
+  It refuses a trained run (`backend` `trained`, "The trained categoriser"
+  below) and any run whose `combined_from` lists one: that run's scores for a
+  receipt come from fits that saw later receipts. `cascade` and `average`,
+  which fit nothing, take it.
 
 Items whose labels were chosen with one of the combined categorisers on screen
 (`categories_prefilled_by` names a categoriser behind one of the runs: its
@@ -1097,6 +1101,53 @@ have been made from the export given and with the same exclusion list
 (`ground_truth_sha256`, `excluded_sha256`), and the combined run records both. `--excluded FILE` (as for the runner) drops the listed
 receipts' prediction lines and labels first (`items_excluded_listed`,
 `receipts_excluded_listed`); `item_categories_calibrate` takes it too.
+
+**The trained categoriser.** `python -m evaluation.item_categories_trained`
+(`--ground-truth`, `--ingest`, `--categories`, `--out`, `--excluded`, meaning
+what they mean for the runner) trains a small classifier on the labelled items
+themselves and writes its out-of-fold predictions as a run folder of the format
+above (`backend` `trained`, `model_name` `item-tfidf-e5-logreg`, `model_version`
+`v1`), which the harness scores like any other categoriser. The rows are the
+labelled items exactly as the runner selects them (its reader: the same
+receipts, time order, exclusion list and adjustment lines). The input is the
+item's name only. The settings were fixed before any score existed and are not
+tuned (`docs/decisions/0021-trained-item-categoriser.md`):
+
+- features side by side, no other scaling: `TfidfVectorizer(analyzer="char_wb",
+  ngram_range=(2, 5), sublinear_tf=True, min_df=2)` on
+  `evaluation.text.normalise_name(name)`, fitted inside each fold on that
+  fold's training rows only, next to the multilingual-e5-base embedding of the
+  raw name (the `e5-base` specification of `categoriser/embeddings.py`:
+  `query: ` prefix, mean pooling), scaled to unit length, computed once for
+  every row from the local Hugging Face cache (a pretrained model, nothing
+  fitted; no cache file of its own);
+- `LogisticRegression(C=1.0, class_weight="balanced", max_iter=2000,
+  random_state=42)`;
+- `GroupKFold(n_splits=5, shuffle=True, random_state=42)`, the receipt as the
+  group: every item is predicted once, by the fit that held its receipt out
+  (at least five receipts). A category absent from a fold's training rows
+  cannot be predicted there (probability 0). Labels outside the category list
+  are predicted and counted (`labels_outside_categories`), never trained on.
+
+Each line's `candidates` are the top three categories by probability, `source`
+`model`, `cost_usd` null and `seconds` null: a fold's fit is not one item's
+time, and a null keeps `predictions.jsonl` byte-identical for the same inputs
+given the same embeddings (the tests prove it with a deterministic encoder; the
+real encoder's embeddings are not promised bit-identical from run to run on
+every machine). So the results tables show `n/a` for this run's seconds per
+item; its timings (`load_seconds`, `encode_seconds`, `seconds_per_fold`) are in
+the private `run.json` only, with a `training` block (the features, the classifier's settings, the folds, the seed,
+items and receipts per fold). The console prints counts and timings only. Two
+limits:
+
+- random folds let a fit learn from receipts later than the one it predicts,
+  while the label memory only ever knows earlier ones: the two are not like
+  for like, and the trained run's numbers are an estimate of a model trained on
+  every label, not of what the app would have suggested at the time;
+- `item_categories_combine --method learned` refuses its scores (and any
+  combination of them): that combiner is clean only when every input's score
+  for an earlier receipt knows nothing of later labels (`docs/decisions/0016`),
+  and this run's scores for early receipts were fitted on later ones.
 
 The commands once items are labelled (the exports as above):
 
@@ -1126,6 +1177,9 @@ uv run python -m evaluation.item_categories_combine --ground-truth $GT --out $RU
   --run $RUNS/<run 1> --run $RUNS/<run 3, verify> --method learned
 uv run python -m evaluation.item_categories_combine --ground-truth $GT --out $RUNS \
   --run $RUNS/<run 1> --run $RUNS/<run 2, flat> --method cascade --thresholds 0.95
+# 5. The trained categoriser, cross-validated by receipt (--method learned refuses it).
+uv run python -m evaluation.item_categories_trained --ground-truth $GT --ingest $SET \
+  --categories $CATS --out $RUNS
 ```
 
 Each run and combination is then scored by the evaluation harness (`make eval`,
@@ -1712,6 +1766,7 @@ evaluation/
   item_categories_calibrate.py  fit a calibration from a run
   item_sanity.py   a smoke test on the invented sanity set
   item_categories_combine.py    combine runs: cascade, average, learned (CV by receipt)
+  item_categories_trained.py    a trained categoriser (TF-IDF + E5, logistic regression), CV by receipt
   item_scores.py   accuracy, top-3, reliability, auto-accept share
   label_memory.py  the label memory's rule, as the app applies it
   common.py        shared helpers (timings, cost summary)
