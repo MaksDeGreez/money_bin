@@ -56,9 +56,13 @@ to raise its limit and run it again is left open.
 This decision was taken after the first results on these same receipts had been seen. That is the
 situation the guards of ADR 0019 were written to avoid, and it is stated plainly with the results.
 It is disclosed in full: both sets of results are published side by side, with the paired differences
-between them, so a reader can see what the change moved and judge it. The argument above (the cap
-stopped answers from being read at all; nothing the model reads or is scored on changed) is why it is
-treated as a fix and not as tuning. A confirmation on receipts nobody has analysed is future work.
+between them, so a reader can judge it. A paired difference is not the cap's effect alone: a hosted
+model does not give the same answer twice, even with every setting equal, so each difference mixes
+the answers the cap had cut with the run-to-run variation of the model (most answers that were complete
+in both runs still differ in some field), and another run with the same settings would move the figures
+too. The argument above (the cap stopped answers from being read at all; nothing the model reads or is
+scored on changed) is why it is treated as a fix and not as tuning. A confirmation on receipts nobody
+has analysed is future work.
 
 ## Rejected alternative
 
@@ -72,6 +76,7 @@ wrong on every field, although the same model reads it when allowed to finish.
 - `eval/results/README.md` names every run and says which one is main; the figures are there, not
   here.
 - The main hosted runs (8192) and the local runs (3072) differ in the answer limit as well as the
-  model. The local-against-hosted comparison is declared, and the limit is named next to it.
+  model. The local-against-hosted comparison is declared; the limit of each run is named in
+  `eval/results/README.md` and is `run.max_tokens` in its run file (the tables do not show it).
 - The default of `OPENROUTER_MAX_TOKENS` stays 8192, as set in the addendum of ADR 0012; nothing in the
   code or the settings changes with this record.
