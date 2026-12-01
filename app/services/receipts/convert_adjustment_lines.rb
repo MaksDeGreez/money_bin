@@ -14,7 +14,7 @@ module Receipts
   # - The ground-truth copy (the `manual` record): the line is removed from the document, the two adjustment keys
   #   set, and the record stored as schema version 3 once the new document is valid. Only `document` and
   #   `schema_version` are written: what pre-filled it, its categories, its check and `updated_at` stay as they
-  #   are. This is the one change to a manual record that is not a person saving it again.
+  #   are. Besides Receipts::RecategoriseBagLines, the one change to a manual record that is not a person saving it.
   # - A line whose amount is exactly zero is removed and sets no adjustment.
   # - The whole receipt is refused (both copies left as they are, the reason reported) when either copy breaks a
   #   rule about the line: a card slip, more than one such line, an amount that is null or unreadable, a quantity,

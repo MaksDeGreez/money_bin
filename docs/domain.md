@@ -1484,7 +1484,8 @@ labelled. "Save" and "Accept" never write ground truth.
   receipt's adjustment. Money has
   exactly two places and a quantity three; a stored value with more would raise rather than be rounded. Later
   edits of the receipt, its items, the ledger (accepting, deleting the transaction), a new OCR result or a
-  renamed category leave it as it was saved; only saving it again changes it.
+  renamed category leave it as it was saved; only saving it again changes it (apart from two one-off tasks:
+  "Converting adjustment lines" and "Recategorising bag lines").
 - **Before saving**, each gap is an error on its field, with the typed values kept: the kind set; a total and
   a date and time unless the receipt is marked incomplete; a fiscal receipt's items (each with a name and an
   amount, as always); every item's category and a slip's own, unless "Save without categories" is ticked
@@ -1745,7 +1746,8 @@ in its items or in a ground-truth record:
 - **the ground-truth copy:** the line is removed from the `manual` record's document, the two adjustment keys
   are set, and the record is stored as version 3 once the new document is valid. Only `document` and
   `schema_version` are written: what pre-filled it, its categories, its check and `updated_at` stay. This is
-  the one exception to "a manual record changes only by saving it again": the content a person saved is the
+  one of the two exceptions to "a manual record changes only by saving it again" (the other is "Recategorising
+  bag lines"): the content a person saved is the
   same, only where the amount sits changes;
 - a line whose amount is exactly zero is removed and sets no adjustment;
 - **the whole receipt is refused** (both copies left as they are, the reason in the report) when either copy
@@ -1778,6 +1780,42 @@ in its items or in a ground-truth record:
   and the SQL log is silenced while it runs (the documents hold item names). A second run changes nothing: what
   was converted has no line left, and the receipts that were skipped, refused, only reported or near misses are
   found and reported again, unchanged.
+
+### Recategorising bag lines
+
+The owner's rule puts shop and packing bags under Household supplies (`household-shopping/household-supplies`);
+a check of the labels after the first evaluation found many bag lines saved under another category, mostly
+Groceries. `bin/rails "receipts:recategorise_bag_lines[REPORT_DIR]"` (`Receipts::RecategoriseBagLines`,
+`DRY_RUN=1` does everything and rolls back) applies the rule
+(`docs/decisions/0022-ground-truth-category-rule-correction.md`):
+
+- **a bag line** is an item whose name's first word, on its letters only, in lower case and with Latin look-alike
+  letters read as Cyrillic (as `ItemName.key`), begins with "пакет" ("Пакет", "Пакети", "ПАКЕТ майка",
+  "Пакет-майка"). A name where the word comes later (food sold in a pack) is a near miss: listed in the report,
+  never changed;
+- the target is the category with that slug; when it does not exist the task stops before touching anything;
+- one database transaction per receipt with a bag line in its items or its manual record, under the review
+  form's locks (the receipt row, then its manual record), each copy judged by its own item names;
+- **the ground-truth copy:** in a `manual` record with categories, the bag lines' `category_slug` becomes the
+  target's. Only `document` is written, in the schema version it is stored in: `categories_reviewed_at`,
+  `categories_prefilled_by`, `prefilled_by`, the check and `updated_at` stay. The "categories reviewed" mark is
+  kept because the correction applies a written category rule to a named kind of line; it is not a new
+  judgement of the record. A `dps_xml` record has no categories and is never touched;
+- **the receipt copy:** the bag items' `category` only (not the suggestion, its confidence or source, nor
+  `accepted_by_user`), saved through the receipt so its `lock_version` moves and an open review form goes stale.
+  Skipped, with its record still corrected, as in "Converting adjustment lines": a booked, not `extracted` or
+  OCR-busy receipt, and one that would not be valid;
+- a line already under the target is counted as already right; a line with no category is left as it is (the
+  task moves a person's choice, it does not make one). Transactions, payees, OCR and QR columns, the status
+  and any other category are never written;
+- the report (`bag-lines-<UTC time>-<random>[-dry-run].txt`, outside git, mode 0600, created before any
+  receipt is touched, each receipt's lines flushed before its commit and a "done" line after) lists the
+  changed lines with their names and the old and new category. The console prints counts, category slugs and
+  receipt ids only: receipts examined, bag lines found, already right, changed (by the old category), records
+  and receipt copies changed, receipt copies skipped by reason, near misses. A second run changes nothing and
+  says so.
+
+After a real run the ground-truth export changes, so every item-category run is made again from the new export.
 
 ## Reports
 

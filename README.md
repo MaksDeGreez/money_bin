@@ -597,6 +597,15 @@ Ground truth for the evaluation (rules: [`docs/domain.md`](docs/domain.md), "Man
   DRY_RUN=1 bin/rails "receipts:convert_adjustment_lines[$HOME/Documents/money_bin_data/reports]"
   bin/rails "receipts:convert_adjustment_lines[$HOME/Documents/money_bin_data/reports]"
   ```
+- shop and packing bags belong to Household supplies. After a backup (`bin/db-backup --verify`), a dry run
+  and then the real run move every bag line (an item whose first word begins with "пакет") saved under
+  another category there, in the ground truth and in the receipt, keeping the "categories reviewed" mark;
+  then export the ground truth again (rules: [`docs/domain.md`](docs/domain.md), "Recategorising bag lines"):
+
+  ```sh
+  DRY_RUN=1 bin/rails "receipts:recategorise_bag_lines[$HOME/Documents/money_bin_data/reports]"
+  bin/rails "receipts:recategorise_bag_lines[$HOME/Documents/money_bin_data/reports]"
+  ```
 
 `/transactions/new` is the same form without a receipt: an account, a payee, a date, an optional time
 and rows of name, amount and category. Saving books one expense whose lines are the rows summed per
